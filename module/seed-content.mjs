@@ -27,8 +27,10 @@
  * 8: core rules v0.36-v0.39 — stat-name Saves (Warrior and Guardian profiles
  * re-seeded), Hardened Save, Armour Training, Unarmored Defense.
  * 9: equippable Armour items and the starter armour catalogue.
+ * 10: core rules v0.45 — the seven named Saves (all five gateway profiles
+ * re-seeded) and Hardened Save retired for Trained Save.
  */
-export const CONTENT_VERSION = "9";
+export const CONTENT_VERSION = "10";
 
 /** KD20_Feats.md, Adept "Spells and Trappings" — shared by the Bolt and Blast descriptions. */
 const TRAPPINGS_HTML = "<p><strong>The trapping suggests the rider.</strong> On a Decisive or "
@@ -57,9 +59,8 @@ export const PACK_CONTENT = {
       img: "icons/svg/sword.svg",
       system: {
         hpBonus: 6,
-        // KD20_Rules.md v0.36, Gateway Save Profiles (str, dex, con, int, wis, cha).
-        // v0.36 moved the -3 from the Wisdom Save to the Charisma Save.
-        saveProfile: { withstand: 3, reflexes: 1, fortitude: 3, composure: 0, resolve: 0, poise: -3 },
+        // KD20_Rules.md v0.45, Gateway Save Profiles: two +3, one +1, one -3, the rest 0.
+        saveProfile: { standFirm: 1, evade: 0, endure: 3, clearMind: -3, seeThrough: 0, beBrave: 3, ironWill: 0 },
         costXp: 30,
         benefit: "<p>You are <strong>never unarmed</strong> — your body itself is a weapon "
           + "(unarmed strikes count as a weapon you are trained with, damage d4, and you may "
@@ -78,8 +79,8 @@ export const PACK_CONTENT = {
       img: "icons/svg/wingfoot.svg",
       system: {
         hpBonus: 4,
-        // KD20_Rules.md v0.36, Gateway Save Profiles (str, dex, con, int, wis, cha).
-        saveProfile: { withstand: 1, reflexes: 3, fortitude: 0, composure: 0, resolve: 3, poise: -3 },
+        // KD20_Rules.md v0.45, Gateway Save Profiles: two +3, one +1, one -3, the rest 0.
+        saveProfile: { standFirm: 1, evade: 3, endure: 0, clearMind: 0, seeThrough: 3, beBrave: 0, ironWill: -3 },
         costXp: 30,
         benefit: "<p>You may <strong>attempt Stealth even while observed</strong>, so long as "
           + "there is <em>any</em> shadow, cover, or distraction to work with — a permission "
@@ -98,8 +99,8 @@ export const PACK_CONTENT = {
       img: "icons/svg/book.svg",
       system: {
         hpBonus: 2,
-        // KD20_Rules.md v0.36, Gateway Save Profiles (str, dex, con, int, wis, cha).
-        saveProfile: { withstand: 0, reflexes: 0, fortitude: -3, composure: 3, resolve: 3, poise: 1 },
+        // KD20_Rules.md v0.45, Gateway Save Profiles: two +3, one +1, one -3, the rest 0.
+        saveProfile: { standFirm: 0, evade: 0, endure: -3, clearMind: 3, seeThrough: 3, beBrave: 0, ironWill: 1 },
         costXp: 30,
         benefit: "<p>You can <strong>work magic at all</strong> — the base permission that "
           + "spellcasting requires; without an arcane gateway a character cannot take spell-feats "
@@ -121,15 +122,14 @@ export const PACK_CONTENT = {
       img: "icons/svg/holy-shield.svg",
       system: {
         hpBonus: 6,
-        // KD20_Rules.md v0.36, Gateway Save Profiles (str, dex, con, int, wis, cha).
-        // v0.36 moved the +1 from the Wisdom Save to the Charisma Save.
-        saveProfile: { withstand: 3, reflexes: -3, fortitude: 3, composure: 0, resolve: 0, poise: 1 },
+        // KD20_Rules.md v0.45, Gateway Save Profiles: two +3, one +1, one -3, the rest 0.
+        saveProfile: { standFirm: 3, evade: -3, endure: 3, clearMind: 0, seeThrough: 0, beBrave: 0, ironWill: 1 },
         costXp: 30,
         benefit: "<p><strong>Interpose</strong> — once per round, when an ally within your reach "
           + "is hit by an attack, you may <strong>react</strong> (spend <strong>1 Action "
           + "Die</strong>) to take the hit in their place (the damage and any Follow-Up land on "
           + "you instead).</p><p>In addition, <strong>once per turn, when you spend an Action Die "
-          + "to boost a Strength Save roll, treat that die as if you rolled at least a "
+          + "to boost a Stand Firm Save roll, treat that die as if you rolled at least a "
           + "4</strong>.</p>",
         description: "<p><em>You put yourself between danger and the people who need protecting. "
           + "You hold the line when others break. You are the reason the party survives.</em></p>"
@@ -142,8 +142,8 @@ export const PACK_CONTENT = {
       img: "icons/svg/card-joker.svg",
       system: {
         hpBonus: 2,
-        // KD20_Rules.md v0.36, Gateway Save Profiles (str, dex, con, int, wis, cha).
-        saveProfile: { withstand: 0, reflexes: 0, fortitude: -3, composure: 3, resolve: 1, poise: 3 },
+        // KD20_Rules.md v0.45, Gateway Save Profiles: two +3, one +1, one -3, the rest 0.
+        saveProfile: { standFirm: 0, evade: 0, endure: -3, clearMind: 0, seeThrough: 1, beBrave: 3, ironWill: 3 },
         costXp: 30,
         benefit: "<p>You always <strong>read the emotional state and immediate wants</strong> of "
           + "anyone you speak with — not their secrets, but their mood and motive right now (the "
@@ -208,9 +208,10 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
-        prerequisite: "Warrior; requires a Strength Save feat (any Hardened Save on Strength)",
-        trigger: "You are subjected to a physical effect you resist with your Strength Save.",
-        effect: "<p>Add a <strong>Specialization Die</strong> to the Strength Save.</p>"
+        prerequisite: "Warrior; requires a Trained Save (Stand Firm) — or grants one",
+        trigger: "You are subjected to a physical effect you resist with your Stand Firm Save.",
+        effect: "<p>Add a <strong>Specialization Die</strong> to the Stand Firm Save (this feat itself counts as "
+          + "training Stand Firm).</p>"
           + "<p>On a <strong>Decisive</strong> resist, you may immediately make a "
           + "<strong>free contest</strong> (a Follow-Up) against the source of the effect.</p>",
         description: ""
@@ -255,7 +256,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: false,
-        prerequisite: "Warrior · CON 13; requires a Strength Save feat (any Hardened Save on Strength)",
+        prerequisite: "Warrior · CON 13; requires a Trained Save (Stand Firm) or Steel Discipline",
         trigger: "(Active — costs 1 Action Die) The moment you would be reduced to 0 HP "
           + "(defeated).",
         effect: "<p>Spend <strong>1 Action Die</strong> to instead remain standing at 1 HP with "
@@ -449,7 +450,7 @@ export const PACK_CONTENT = {
         grantsSpecializationDie: false,
         prerequisite: "Adept · INT 14; requires Bolt",
         trigger: "You cast it at an area (a burst ~3 units across, or a cone) within range.",
-        effect: "<p>Every actor in the area makes a <strong>Dexterity Save</strong> (1d20 + dex + "
+        effect: "<p>Every actor in the area makes an <strong>Evade</strong> Save (1d20 + dex + "
           + "their gateway profile vs. your cast total). On a failure: <strong>d6 + int</strong> damage. On your "
           + "<strong>Decisive/Supreme</strong> cast, those who failed also suffer the trapping's "
           + "rider State (see below).</p><p>The Precision Die does not apply to area spells.</p>",
@@ -520,7 +521,7 @@ export const PACK_CONTENT = {
         prerequisite: "Guardian",
         trigger: "(Active — costs 1 Action Die) An enemy that can see and hear you.",
         effect: "<p>Make a <strong>contest</strong> — your Presence/Persuasion vs. the target's "
-          + "<strong>Charisma Save</strong>. On a win, the enemy must direct its <strong>next "
+          + "<strong>Be Brave</strong> Save (you goad its courage and pride). On a win, the enemy must direct its <strong>next "
           + "action at you</strong> rather than your allies; on a <strong>Decisive</strong> win, it "
           + "cannot ignore you for a second round.</p>",
         description: ""
@@ -534,7 +535,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: false,
-        prerequisite: "Guardian · CON 13; requires a Strength Save feat (any Hardened Save on Strength)",
+        prerequisite: "Guardian · CON 13; requires a Trained Save (Stand Firm) or Steel Discipline",
         trigger: "An enemy tries to push, trip, knock down, or reposition you (a Universal "
           + "Maneuver against you).",
         effect: "<p><em>(Permission + Modifier)</em> You <strong>cannot be moved against your "
@@ -555,7 +556,7 @@ export const PACK_CONTENT = {
         trigger: "Interposing (your gateway benefit), and warning an ally of danger.",
         effect: "<p>You may <strong>interpose for allies within a few units</strong>, not just "
           + "adjacent ones.</p><p>Additionally (active — costs <strong>1 Action Die</strong>): "
-          + "call out a warning that grants one ally a <strong>free Dexterity Save</strong> "
+          + "call out a warning that grants one ally a <strong>free Evade</strong> Save "
           + "against an effect they'd otherwise have no chance to avoid.</p>",
         description: ""
       }
@@ -583,8 +584,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: false,
-        prerequisite: "Guardian · CON 14; requires Bulwark and a Strength Save feat (any Hardened Save "
-          + "on Strength)",
+        prerequisite: "Guardian · CON 14; requires Bulwark (which already carries the Trained Save gate)",
         trigger: "(Active — costs 1 Action Die) The moment you would be reduced to 0 HP "
           + "(defeated).",
         effect: "<p>Spend <strong>1 Action Die</strong> to instead drop to <strong>1 HP</strong> "
@@ -687,7 +687,7 @@ export const PACK_CONTENT = {
         prerequisite: "Face · CHA 13; requires an Insight feat",
         trigger: "(Active — your Action) A target who can hear and understand you.",
         effect: "<p>Make a <strong>contest</strong> — your Persuasion/Presence vs. the target's "
-          + "<strong>Charisma Save</strong> (its composure and will). On a win, the target suffers "
+          + "<strong>Be Brave</strong> Save (its composure under needling). On a win, the target suffers "
           + "<strong>−3</strong> on its next action (rattled); on a <strong>Decisive</strong> win, "
           + "<strong>−5</strong> and it cannot simply ignore you.</p>",
         description: ""
@@ -744,40 +744,37 @@ export const PACK_CONTENT = {
       }
     },
 
-    // KD20_Feats.md, Defensive Feats (universal) — v0.37 and v0.39. These three
-    // are computed by the character sheet through `mechanic`, not just displayed.
+    // KD20_Feats.md, Defensive Feats (universal) — v0.39 and v0.45. The sheet
+    // acts on these three through `mechanic`, not just displays them.
     {
-      name: "Hardened Save",
+      name: "Trained Save",
       type: "feat",
       img: "icons/svg/shield.svg",
       system: {
         featType: "resist",
-        // The price scales with the step bought (20/20/30/40); see the effect.
         costXp: 20,
-        grantsSpecializationDie: false,
-        mechanic: { kind: "hardenedSave", save: "" },
-        prerequisite: "Universal; taken per Save and repeated to climb",
-        trigger: "Passive, always on — raises the chosen Save's standing bonus.",
-        effect: "<p>Raise <strong>one</strong> Save by <strong>one ladder step</strong> from its "
-          + "current value: <strong>−3 → 0</strong>, <strong>0 → +1</strong> (Minor), "
-          + "<strong>+1 → +3</strong> (Solid), <strong>+3 → +5</strong> (Major). The step is "
-          + "permanent and flat, added to your Save exactly like the gateway profile step.</p>"
-          + "<p><strong>The gate:</strong> Major (+5) only on a Save your gateway set to Solid "
-          + "(+3). A gateway −3 lifts only toward neutral (to 0) — every calling keeps a real "
-          + "weakness. A step is bought from the Save's current value, so 0 → +3 is two "
-          + "purchases.</p>"
-          + "<table><thead><tr><th>Step</th><th>From → To</th><th>Cost</th></tr></thead><tbody>"
-          + "<tr><td>Patch a hindrance</td><td>−3 → 0</td><td>20 XP</td></tr>"
-          + "<tr><td>Train a neutral Save</td><td>0 → +1</td><td>20 XP</td></tr>"
-          + "<tr><td>Spike toward strong</td><td>+1 → +3</td><td>30 XP</td></tr>"
-          + "<tr><td>Reach exceptional</td><td>+3 → +5</td><td>40 XP (gateway-Solid only)</td></tr>"
-          + "</tbody></table>",
-        description: "<p>Choose the Save on the feat sheet after adding it to a character; add "
-          + "one copy per step. Owning any Hardened Save on a Statistic satisfies a "
-          + "\"requires a [Statistic] Save feat\" prerequisite (Steel Discipline, Iron "
-          + "Resilience, Bulwark, Unbreakable).</p><p>Distinct from a Specialization Die on a "
-          + "Save (Steel Discipline, Iron Aegis): that is a conditional rider; this is flat, "
-          + "always-on height. Both can apply.</p>"
+        grantsSpecializationDie: true,
+        mechanic: { kind: "trainedSave", save: "" },
+        prerequisite: "Universal; taken once per named Save — repeatable only across different "
+          + "Saves, never twice on the same one",
+        trigger: "You make the named Save (on its own trigger — a shove for Stand Firm, a blast "
+          + "for Evade, a fear effect for Be Brave, and so on).",
+        effect: "<p>Add a <strong>Specialization Die</strong> to that Save. The die is a d6 that "
+          + "steps <strong>d6 → d8 → d10 → d12</strong> by convergence and the Master Feat, "
+          + "exactly like any other Specialization Die — so a Trained Save is <em>breadth</em> (a "
+          + "conditional die), never flat height. Your Save becomes <strong>1d20 + stat + gateway "
+          + "value + a Specialization Die</strong> on its trigger.</p>"
+          + "<p><strong>Training your −3 is a character arc, not a free patch.</strong> You may buy "
+          + "a Trained Save on a Save your gateway set to −3 — but because it is a conditional die "
+          + "and not a flat bonus, it <em>works around</em> the weakness rather than erasing it, "
+          + "and the GM gates it behind a fiction that earns it: a hard-won exposure, a mentor, a "
+          + "vow, a ritual.</p>",
+        description: "<p>Choose the Save on the feat sheet after adding it to a character. That "
+          + "Save's roll dialog then opens with a d6 Specialization Die picked.</p>"
+          + "<p>Replaces the retired Hardened Save. A prerequisite \"requires a Trained Save "
+          + "(X)\" is met by owning Trained Save on that Save, or any gateway feat that grants a "
+          + "Spec Die on it — e.g. Steel Discipline grants a die on <strong>Stand Firm</strong>, "
+          + "Iron Aegis on allies' Saves.</p>"
       }
     },
     {
@@ -901,32 +898,46 @@ export const PACK_CONTENT = {
         equipped: false,
         description: "<p>Adds its bonus on top of any armour, and is fine with Unarmored "
           + "Defense. A large shield braced against an area effect may earn a Fitting Save "
-          + "(Strength Save instead of Dexterity) — GM's call.</p>"
+          + "(Stand Firm instead of Evade) — GM's call.</p>"
       }
     }
   ]
 };
 
+/**
+ * Entries that were once seeded and have since been retired from the rules.
+ * Seeding only adds and refreshes by name, so without this list a retired entry
+ * would linger in the pack forever. Every seed run deletes these by name from
+ * the compendium packs only; world Items and Actors are never touched.
+ *
+ * Hardened Save: core rules v0.45 retired it for Trained Save.
+ */
+export const RETIRED_CONTENT = {
+  "kd20.feats": ["Hardened Save"]
+};
+
 /* -------------------------------------------- */
 
 /**
- * Populate the KD20 compendium packs with reference content.
+ * Populate the KD20 compendium packs with reference content, and remove any
+ * retired entries (RETIRED_CONTENT).
  * @param {object} [options]
  * @param {boolean} [options.force=false]    Add entries even if a matching name already exists.
  * @param {boolean} [options.refresh=false]  Overwrite entries that already exist by name with the
  *                                           content above (name, image and system data).
- * @returns {Promise<{created: number, refreshed: number, skipped: number}>}
+ * @returns {Promise<{created: number, refreshed: number, skipped: number, removed: number}>}
  */
 export async function seedCompendiums({ force = false, refresh = false } = {}) {
   if ( !game.user.isGM ) {
     ui.notifications.error("KD20 | Only a gamemaster can seed the compendium packs.");
-    return { created: 0, refreshed: 0, skipped: 0 };
+    return { created: 0, refreshed: 0, skipped: 0, removed: 0 };
   }
 
   const Item = foundry.documents.Item.implementation;
   let created = 0;
   let refreshed = 0;
   let skipped = 0;
+  let removed = 0;
 
   for ( const [packId, entries] of Object.entries(PACK_CONTENT) ) {
     const pack = game.packs.get(packId);
@@ -958,13 +969,21 @@ export async function seedCompendiums({ force = false, refresh = false } = {}) {
         await Item.updateDocuments(toRefresh, { pack: packId });
         refreshed += toRefresh.length;
       }
+
+      const retired = new Set(RETIRED_CONTENT[packId] ?? []);
+      const toRemove = index.filter(e => retired.has(e.name)).map(e => e._id);
+      if ( toRemove.length ) {
+        await Item.deleteDocuments(toRemove, { pack: packId });
+        removed += toRemove.length;
+      }
     } finally {
       if ( wasLocked ) await pack.configure({ locked: true });
     }
   }
 
-  const msg = `KD20 | Compendiums seeded: ${created} created, ${refreshed} refreshed, ${skipped} already present.`;
+  const msg = `KD20 | Compendiums seeded: ${created} created, ${refreshed} refreshed, ${skipped} already present`
+    + `${removed ? `, ${removed} retired removed` : ""}.`;
   console.log(msg);
   ui.notifications.info(msg);
-  return { created, refreshed, skipped };
+  return { created, refreshed, skipped, removed };
 }

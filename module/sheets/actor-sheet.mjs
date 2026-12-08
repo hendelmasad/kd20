@@ -59,34 +59,34 @@ export default class KD20CharacterSheet extends HandlebarsApplicationMixin(Actor
       bonus: system.stats[key].bonus
     }));
 
-    // Core rules v0.34: the six Saves, with a hover breakdown of stat + profile
-    // (+ Hardened Save, v0.37) and what the Save defends against (v0.36).
+    // Core rules v0.45: the seven Saves, with a hover breakdown of stat + profile
+    // (+ the Trained Save die) and what the Save is the default for.
     const profileSource = system.gatewayName ?? "Gateway";
     const signed = n => (n < 0 ? `−${-n}` : `+${n}`);
     context.saves = SAVE_KEYS.map(key => {
       const save = system.saves[key];
       const terms = [`${save.stat} ${signed(save.statBonus)}`, `${profileSource} profile ${signed(save.profile)}`];
-      if ( save.hardened.applied ) terms.push(`Hardened Save ×${save.hardened.applied} ${signed(save.hardened.bonus)}`);
+      if ( save.trained ) terms.push("Trained: + Specialization Die on its trigger");
       return {
         key,
         label: SAVE_LABELS[key],
         stat: save.stat,
         total: save.total,
-        hardened: save.hardened.applied,
+        trained: save.trained,
         breakdown: `${terms.join(", ")}\n${SAVE_COVERAGE[key]}`
       };
     });
 
     // Feat rules the sheet could not apply, so the player knows why a number
-    // did not move. Core rules v0.37 (Hardened Save) and v0.39 (AC feats).
+    // did not move. Core rules v0.45 (Trained Save) and v0.39 (AC feats).
     const warnings = [];
     for ( const key of SAVE_KEYS ) {
-      const { wasted, cap } = system.saves[key].hardened;
-      if ( wasted ) warnings.push(`${SAVE_LABELS[key]}: ${wasted} Hardened Save purchase(s) beyond its `
-        + `${signed(cap)} cap raise nothing (Major +5 needs a gateway-Solid Save; a −3 lifts only to 0).`);
+      const extra = system.saves[key].extraTrained;
+      if ( extra ) warnings.push(`${SAVE_LABELS[key]}: Trained Save is taken once per Save — `
+        + `${extra} extra cop${extra === 1 ? "y does" : "ies do"} nothing.`);
     }
-    if ( system.unassignedHardenedSaves ) {
-      warnings.push(`${system.unassignedHardenedSaves} Hardened Save feat(s) have no Save chosen — `
+    if ( system.unassignedTrainedSaves ) {
+      warnings.push(`${system.unassignedTrainedSaves} Trained Save feat(s) have no Save chosen — `
         + "open the feat and pick one.");
     }
     for ( const [label, feat] of [["Armour Training", system.acFeats.armourTraining],
@@ -194,7 +194,10 @@ export default class KD20CharacterSheet extends HandlebarsApplicationMixin(Actor
   static async #onRollSave(event, target) {
     const saveKey = target.dataset.save;
     if ( !SAVE_KEYS.includes(saveKey) ) return;
-    const options = await promptRollOptions(SAVE_LABELS[saveKey], "Attacker's total / DC");
+    // A trained Save (v0.45) opens with a d6 picked; the player can step it up
+    // for Convergence or set None if the trigger does not fire.
+    const specDieSize = this.actor.system.saves[saveKey]?.trained ? "d6" : "";
+    const options = await promptRollOptions(`${SAVE_LABELS[saveKey]} Save`, "Attacker's total / DC", { specDieSize });
     if ( !options ) return;
     await rollSave({ actor: this.actor, saveKey, ...options });
   }

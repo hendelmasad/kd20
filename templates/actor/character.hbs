@@ -92,13 +92,14 @@
   </section>
 
   {{!--
-    Core rules v0.34: the six rolled Saves. Each shows its static part,
-    stat + gateway profile step + Hardened Save steps (v0.37); the d20 is added
-    when rolled. AC stays static. v0.36: named for their stat.
+    Core rules v0.45: the seven rolled Saves, named for the act of resisting
+    (Be Brave and Iron Will both roll on cha). Each shows its static part,
+    stat + gateway profile step; the d20 (and, if trained, the Specialization
+    Die) is added when rolled. AC stays static.
   --}}
   <section class="kd20-block">
     <h2>Saves</h2>
-    <div class="kd20-stats">
+    <div class="kd20-stats kd20-saves">
       {{#each saves as |save|}}
       <div class="kd20-stat kd20-save">
         <button type="button" class="kd20-stat-roll" data-action="rollSave"
@@ -108,12 +109,12 @@
         <span class="computed big" title="{{save.breakdown}}">
           {{numberFormat save.total decimals=0 sign=true}}
         </span>
-        <span class="kd20-save-stat">{{save.stat}}{{#if save.hardened}} &middot; hardened{{/if}}</span>
+        <span class="kd20-save-stat">{{save.stat}}{{#if save.trained}} &middot; trained{{/if}}</span>
       </div>
       {{/each}}
     </div>
     <p class="kd20-hint">
-      Save = 1d20 + stat + Gateway profile + Hardened Save. Hover a total for its breakdown
+      Save = 1d20 + stat + Gateway profile (+ a Specialization Die if trained). Hover a total for its breakdown
       and what it defends against. The GM may let a described defense roll a different
       Save instead (the Fitting Save) — one Save, not best-of, and the fiction's consequences stay.
     </p>
@@ -222,7 +223,7 @@
           {{#if item.system.deity}}Devotion ({{item.system.deity}}) &middot; {{/if}}
           {{#if item.system.dormant}}dormant &middot; {{/if}}
           {{item.system.featType}}{{#if item.system.grantsSpecializationDie}} &middot; d6{{/if}}
-          {{#if item.system.mechanic.save}}{{#if (eq item.system.mechanic.kind "hardenedSave")}}
+          {{#if item.system.mechanic.save}}{{#if (eq item.system.mechanic.kind "trainedSave")}}
             &middot; {{lookup ../saveLabels item.system.mechanic.save}}{{/if}}{{/if}}
         </span>
         {{#if ../editable}}

@@ -1,5 +1,5 @@
 # KD20 — Quick Reference
-**Version: v0.44 — 2026-10-14** *(companion to Core Rules v0.44; 🧪 PLAYTEST: die-step Convergence + Master Feat)*
+**Version: v0.45 — 2026-12-08** *(companion to Core Rules v0.45; 🧪 PLAYTEST: die-step Convergence + Master Feat. Saves-as-Component: seven named Saves + Trained Save)*
 
 *Rules as they currently stand. Facts only.*
 
@@ -32,7 +32,7 @@ Six **Statistics**: Strength, Dexterity, Constitution, Intelligence, Wisdom, Cha
 
 - **Bonus = (Statistic − 10) ÷ 2, round down.** (14 → +2, 10 → +0, 7 → −2.)
 - **Short form = the bonus:** str, dex, con, int, wis, cha. "Add str" = add the derived bonus, not the raw score.
-- **Each stat also owns a Save** (see Defenses): str = shove/grapple, dex = dodge/area, con = poison/body, int = mind, wis = perception, cha = will.
+- **Each stat anchors a Save** (see Defenses); Charisma anchors two: **Stand Firm** str · **Evade** dex · **Endure** con · **Clear Mind** int · **See Through** wis · **Be Brave** + **Iron Will** cha.
 - **Generation (2 Session-Zero knobs):** *Dice* — **3d6** (gritty) or **4d6-drop** (heroic); *Method* — **Individual** (keep your own array) or **Shared Pool** (all arrays pooled, take any, duplicates fine, assign individually — fixes bad rolls). With small creation bumps (≤ +2), **20 is the effective creation ceiling**.
 - **Raising a stat:** *not* an open XP buy — a **GM-gated narrative catalyst** (quest, training arc, boon) unlocks it, then a **low XP cost** completes it. GM controls the pace.
 
@@ -51,7 +51,7 @@ Everything that makes you better is a **d6 under a condition**. Three tiers:
 - **One die applies.** Even if several feats fit, only **one** Specialization Die is added — more feats = broader *coverage*, never a bigger bonus. When several fit, **the chosen feat sets the fiction** (sneak vs. bribe vs. seduce = same die, different scene).
 - **Convergence** 🧪 *(PLAYTEST v0.44).* When feats fire for *genuinely different reasons* on one roll (e.g. Retribution + Weapon Master on one swing), still **one die — it steps up a size** per extra source: **1 = d6 · 2 = d8 · 3 = d10 · 4+ = d12 (CAP)**. GM confirms the triggers are independent (a trigger that fired only because another did doesn't count). *(This is the Specialization Die ladder — trained excellence. The Modifier Ladder ±1/±3/±5 is separate, for situational help/harm, unchanged.)*
 - **Growth is breadth; depth climbs the same ladder.** Feats are **buy-once**, no tiers. The one depth mechanism: the **Master Feat** 🧪 *(v0.44)* — once, permanent, narrow one held feat to a sharper trigger; that trigger **steps the die up one size** (d6→d8, counts as a Convergence step; no second die). No retraining. Protects your niche — and it's the only depth on *solo* (single-feat) rolls, where nothing converges.
-- **Defense splits two ways** — **AC is static** (attacker rolls vs. it), the **six Saves are rolled** by the defender (see Defenses below). Feats raise a Save a ladder step or add a Spec Die on defence.
+- **Defense splits two ways** — **AC is static** (attacker rolls vs. it), the **seven Saves are rolled** by the defender (see Defenses below). A **Trained Save** feat adds a Spec Die on a chosen Save.
 - **The Gateway IS the profession** — callings, trades, cultures are one thing: a gateway (identity) opening a menu of narrow d6 cluster feats.
 - **Costs (provisional, sim-validated):** cluster feat **20** · gateway **30** · Master Feat **30** *(🧪 v0.44, was 40)*. The cluster feat is the economy's peg.
 
@@ -152,40 +152,42 @@ Each round: **1 Move + 1 Action.**
 
 **AC is static** (passive avoidance): `10 + dex + armour + shield`. Attacker rolls against it; defender never rolls.
 
-**The six Saves are rolled** (active resistance): `1d20 + stat + gateway profile + feats`, vs. the attacker's total. **Each Save is just "[Stat] Save"** — the stat name says which bonus and (with the coverage) what it defends:
+**The seven Saves are rolled** (active resistance): `1d20 + stat + gateway value + (Spec Die if trained)`, vs. the attacker's total. **Each Save is named for the *act* of resisting**; its stat is fixed:
 
-| Save | Stat | Defends against |
+| Save | Stat | Default for |
 |---|---|---|
-| **Strength Save** | str | shove, grapple, trip, forced movement |
-| **Dexterity Save** | dex | areas, blasts, traps (dodge) |
-| **Constitution Save** | con | poison, disease, exhaustion |
-| **Intelligence Save** | int | **the mind** — telepathy, memory, confusion |
-| **Wisdom Save** | wis | **perception** — illusion, deception, sensing wrongness |
-| **Charisma Save** | cha | **the will / self** — domination, compulsion, fear, intimidation, crowd |
+| **Stand Firm** | str | shove, grapple, trip, forced movement, knockdown |
+| **Evade** | dex | blasts, areas, traps, falling objects |
+| **Endure** | con | poison, disease, exhaustion, pain |
+| **Clear Mind** | int | telepathy, memory tampering, confusion, implanted belief |
+| **See Through** | wis | illusion, deception, sensing wrongness |
+| **Be Brave** | cha | fear, intimidation, panic, terror |
+| **Iron Will** | cha | domination, compulsion, charm, possession |
 
-*The three mental Saves divide clean: **Int** = your thoughts (mind-reading, memory, confusion); **Wis** = your perception (illusion, spotting the trap); **Cha** = your will (defiance of domination, fear, being broken). Charisma is force of personality on defense as on offense.*
+*Charisma owns **two** Saves because it's force of personality, assaultable two ways: **Be Brave** resists a forced *feeling* (terror); **Iron Will** resists forced *action/control* (domination, charm). Table test: making me **feel** → Be Brave; making me **do** → Iron Will.*
 
-*(Retired flavour names, kept once so old notes parse: Str = "Withstand," Dex = "Reflexes," Con = "Fortitude," Int = "Composure," Wis = "Resolve/discernment," Cha = "Poise.")*
+*The mental grid: **altered thoughts → Clear Mind · fooled senses → See Through · forced feeling → Be Brave · forced action → Iron Will.** (Perception = actively looking, a capability roll; See Through = resisting a deception aimed at you, the Save.)*
+
+*(Retired, so old notes parse: the six stat-named Saves (Strength/…/Charisma Save) and the flavour names before them (Withstand/Reflexes/Fortitude/Composure/Resolve/Poise) — all superseded.)*
 
 **Contest or Save? → Is the target *actively opposing* right now?**
-- **Yes → contest** (both roll): grapple/shove vs. **Strength Save**; sneaking past a guard who's *actively searching* = Stealth vs. Perception.
+- **Yes → contest** (both roll): grapple/shove vs. **Stand Firm**; sneaking past a guard who's *actively searching* = Stealth vs. Perception.
 - **No → roll vs. their static number**: sneaking past an *unaware* guard = Stealth vs. static Perception (10 + wis).
 - A Save *is* a contest (attacker's total vs. your Save roll). **AC is the one always-static defense.**
-- **Action Dice boost a Save roll** like any roll (Parry/Ward aid it). Gateway Save profile: 2 Solid / 1 Minor / 2 none / 1 Solid-hindrance. **AC isn't in the profile — boost it via a cluster feat.**
-- **Hardened Save feat** (universal) raises one Save one flat ladder step — defensive feat-bought height, gated. **Scaled cost:** −3→0 = 20 · 0→+1 = 20 · +1→+3 = 30 · +3→+5 = 40. Major (+5) only on a gateway-Solid Save; a −3 can only be lifted toward neutral. Bought one step at a time.
+- **Action Dice boost a Save roll** like any roll (Parry/Ward aid it). Gateway Save profile: 2 Solid (+3) / 1 Minor (+1) / 1 Solid-hindrance (−3) / 3 none, across the seven Saves. **AC isn't in the profile — boost it via a cluster feat.**
+- **Trained Save feat** (universal, 20 XP, once per Save) adds a **Specialization Die** on a chosen Save — breadth, not flat height (the old Hardened Save is retired, so feats never sell roll-height anymore). The die steps d6→d12 like any other. Training your gateway's −3 is a fiction-gated character arc (sim: −3+d6 patches the hole without catching an untrained +3). *(Deferred: a **Steadfast** feat floors the Trained die at 4.)*
 - **AC feats** (how a calling gets hard to hit — AC isn't in the profile): **Armour Training** (+1 AC from worn armour, max +2, needs armour > light; 30/40 XP) *or* **Unarmored Defense** (while light/no armour, AC = `10 + dex + gateway's themed stat` — Monk wis · Rogue/Swashbuckler cha · Barbarian con; 30 XP). Mutually exclusive (armour vs. its absence). **AC soft cap ~20** — a GM-upheld band target, not a hard rule.
 
 ### The Fitting Save (more than one Save can apply)
 
-A threat names a **default Save** (fireball → Dexterity, fear → Charisma, grapple → Strength). But **if a defender describes a defense that credibly routes the threat through a different stat, the GM may allow that stat's Save instead.**
+A threat names a **default Save** (fireball → Evade, fear → Be Brave, grapple → Stand Firm). But **if a defender describes a defense that credibly routes the threat through a different Save, the GM may allow that Save instead** — bringing its stat, gateway value, and die. It swaps the *whole Save*, not just the stat.
 
 - **Fiction leads, GM decides** — permission *granted*, not *picked*. **GM's "no" is fast and final** (no table debate).
 - **One Save, not best-of** — it *replaces* the default; never roll two and take the higher.
-- **Earned by commitment** — the greatshield in hand and braced, room to move, cover to hide behind. This is what keeps a gateway's −3 meaningful.
-- **The fiction's consequences stay** — succeeding doesn't erase what you chose to stand in. A **Strength Save** braced vs. a fireball (instead of a **Dexterity Save** to dodge) = you *chose to stay in the blast*: you live, but you're standing in the fire, cloak smoking, surroundings alight. The default save is often also the "get clear" save; the Fitting Save keeps you *alive*, not *clear*.
-- **Cuts both ways** — a threat may route a fear effect through Constitution ("a toxin that *feels* like dread") if the fiction fits.
-- **Universal & free** at baseline (fiction + GM, like maneuvers); feats may later grant *reliability* (a shield feat that always allows the Str-brace vs. areas).
-- *Example:* a Warrior (Str Save +3 / Dex Save −3) braces his **large shield** (no bucklers) vs. a dragon's breath → rolls a **Strength Save** instead of his awful Dexterity Save, but stands in the cone and everything around him burns.
+- **Reroutes, rarely erases — and may carry a COST.** The GM may set a price from the fiction (delay, exposure, worse position). The save isn't skipped; it's paid for. This is what keeps a gateway's −3 meaningful.
+- **Cuts both ways** — a threat may route a fear (Be Brave) effect through **Endure** ("a toxin that *feels* like dread") if the fiction fits.
+- **Universal & free** at baseline (fiction + GM, like maneuvers); feats may later grant *reliability*.
+- *Examples:* **Braced shield** — a Guardian (Stand Firm +3 / Evade −3) braces a **large shield** (no bucklers) vs. a dragon's breath → rolls **Stand Firm**, but stands in the cone, everything around him burning *(cost: exposure)*. **Hold the beam** — a strongman holds up a collapsing beam (**Stand Firm**) instead of dodging (**Evade**), but is now pinned, and the Evade is only **deferred** *(cost: delay)*. **Disarm** resists with Stand Firm *or* Evade; **charm** (Iron Will) may reroute to **See Through** when you sense the wrongness.
 
 ## Effect Escalation (non-damage effects scale like damage)
 
@@ -292,4 +294,4 @@ Centered at **0 = human**. **Additive, upward only:** sizes **above** human add 
 
 ---
 
-*Companion to KD20 Core Rules v0.40. Provisional values flagged TBD.*
+*Companion to KD20 Core Rules v0.45. Provisional values flagged TBD.*

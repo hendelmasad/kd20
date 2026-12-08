@@ -515,7 +515,13 @@
   cursor: pointer;
 }
 
-/* Saves (core rules v0.34) — reuse the stat tile grid */
+/* Saves (core rules v0.34) — reuse the stat tile grid, four across so the
+   seven Saves (v0.45) sit 4 + 3 */
+.kd20-stats.kd20-saves {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+
 .kd20-save-stat {
   font-size: 0.7rem;
   text-transform: uppercase;

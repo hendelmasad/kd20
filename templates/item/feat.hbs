@@ -81,19 +81,19 @@
           {{selectOptions choices.featMechanics selected=system.mechanic.kind}}
         </select>
       </div>
-      {{#if (eq system.mechanic.kind "hardenedSave")}}
+      {{#if (eq system.mechanic.kind "trainedSave")}}
       <div class="kd20-field">
-        <label for="mechanic-save">Save raised</label>
+        <label for="mechanic-save">Save trained</label>
         <select id="mechanic-save" name="system.mechanic.save" {{#unless editable}}disabled{{/unless}}>
           {{selectOptions choices.saves selected=system.mechanic.save}}
         </select>
       </div>
       {{/if}}
     </div>
-    {{#if (eq system.mechanic.kind "hardenedSave")}}
+    {{#if (eq system.mechanic.kind "trainedSave")}}
     <p class="kd20-hint">
-      Each copy raises the chosen Save one ladder step (−3 → 0 → +1 → +3 → +5). Major +5
-      only on a gateway-Solid Save; a −3 lifts only to 0. Cost by step: 20 / 20 / 30 / 40 XP.
+      Adds a Specialization Die (d6, stepping to d12 by Convergence) to the chosen Save on its
+      trigger; never a flat bonus. Taken once per Save. The Save's roll dialog opens with a d6 picked.
     </p>
     {{else if (eq system.mechanic.kind "armourTraining")}}
     <p class="kd20-hint">+1 AC per copy (max +2) while armour heavier than light is worn.</p>

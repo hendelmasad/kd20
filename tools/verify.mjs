@@ -142,19 +142,24 @@ console.log("\n=== Seeded gateway Save profiles match KD20_Rules.md ===");
 {
   const fs = await import("node:fs");
   const rules = fs.readFileSync(new URL("../docs/KD20_Rules.md", import.meta.url), "utf8");
-  // The "five built gateways' Save profiles" table. Columns are read by their
-  // header ("Str Save", "Dex Save", ...) so the doc's column order never matters:
-  // | Gateway | Str Save | Dex Save | Con Save | Int Save | Wis Save | Cha Save |
-  // | **Warrior** | +3 | +1 | +3 | 0 | 0 | **−3** |
-  const { SAVE_KEYS: keys, SAVE_STATS } = await import("../module/config.mjs");
-  const header = rules.match(/^\| Gateway \|((?: \w+ Save \|){6})\s*$/m);
-  const columns = (header?.[1] ?? "").split("|").map(c => c.trim()).filter(Boolean)
-    .map(c => keys.find(k => SAVE_STATS[k] === c.split(" ")[0].toLowerCase()));
-  if ( (columns.length !== 6) || columns.some(k => !k) ) fail(`could not read the profile table header: ${header?.[0]}`);
+  // The "five built gateways' Save profiles" table (core rules v0.45). The
+  // header row holds the step; each gateway row names the Save that gets it,
+  // and every Save not named is 0:
+  // | Gateway | +3 | +3 | +1 | **−3** |
+  // | **Warrior** | Be Brave | Endure | Stand Firm | **Clear Mind** |
+  const { SAVE_KEYS: keys, SAVE_LABELS } = await import("../module/config.mjs");
+  const unstar = c => c.replace(/\*/g, "").replace("−", "-").trim();
+  const header = rules.match(/^\| Gateway \|((?: [^|]+ \|){4})\s*$/m);
+  const steps = (header?.[1] ?? "").split("|").map(unstar).filter(Boolean).map(Number);
+  if ( steps.join(",") !== "3,3,1,-3" ) fail(`could not read the profile table header: ${header?.[0]}`);
+  const keyOf = label => keys.find(k => SAVE_LABELS[k] === label);
   const table = {};
-  for ( const m of rules.matchAll(/^\| \*\*(\w+)\*\* \|((?: [^|]+ \|){6})\s*$/gm) ) {
-    const cells = m[2].split("|").map(c => c.replace(/\*/g, "").replace("−", "-").trim()).filter(Boolean);
-    if ( cells.every(c => /^[+-]?\d+$/.test(c)) ) table[m[1]] = Object.fromEntries(columns.map((k, i) => [k, Number(cells[i])]));
+  for ( const m of rules.matchAll(/^\| \*\*(\w+)\*\* \|((?: [^|]+ \|){4})\s*$/gm) ) {
+    const named = m[2].split("|").map(unstar).filter(Boolean).map(keyOf);
+    if ( named.some(k => !k) ) continue;
+    const row = Object.fromEntries(keys.map(k => [k, 0]));
+    named.forEach((k, i) => { row[k] = steps[i]; });
+    table[m[1]] = row;
   }
   const gateways = PACK_CONTENT["kd20.gateways"];
   if ( Object.keys(table).length !== 5 ) fail(`expected 5 profile rows in the rules doc, found ${Object.keys(table).join(", ")}`);
@@ -165,9 +170,9 @@ console.log("\n=== Seeded gateway Save profiles match KD20_Rules.md ===");
     const same = keys.every(k => got?.[k] === want[k]);
     same ? pass(`${g.name} profile matches the rules table`)
       : fail(`${g.name} profile ${JSON.stringify(got)} != rules ${JSON.stringify(want)}`);
-    // The fixed template: two +3, one +1, two 0, one -3.
+    // The fixed template: two +3, one +1, one -3, three 0.
     const shape = keys.map(k => got?.[k]).sort((a, b) => a - b).join(",");
-    shape === "-3,0,0,1,3,3" ? pass(`${g.name} profile follows the fixed template`)
+    shape === "-3,0,0,0,1,3,3" ? pass(`${g.name} profile follows the fixed template`)
       : fail(`${g.name} profile shape ${shape}`);
   }
 }
@@ -462,9 +467,9 @@ console.log("\n=== Save rolls: d20 + stat + gateway profile, read on the margin 
 {
   const { buildCardContext } = await import("../module/dice/kd20-roll.mjs");
   const ck = (label, ok, detail = "") => ok ? pass(label) : fail(detail ? `${label} :: ${detail}` : label);
-  // A Warrior's Strength Save: str +2, profile +3, so the static part is +5.
-  const save = d20 => ({ kind: "save", label: "Strength Save", saveKey: "withstand",
-    statKey: "str", statBonus: 2, profileBonus: 3, profileLabel: "Warrior",
+  // A Guardian's Stand Firm Save: str +2, profile +3, so the static part is +5.
+  const save = d20 => ({ kind: "save", label: "Stand Firm Save", saveKey: "standFirm",
+    statKey: "str", statBonus: 2, profileBonus: 3, profileLabel: "Guardian",
     d20, specDie: null, actionDice: [], target: 15, damage: null });
 
   ck("d20 10 + str 2 + profile 3 = 15", computeTotal(save(10)) === 15, `got ${computeTotal(save(10))}`);
@@ -472,7 +477,7 @@ console.log("\n=== Save rolls: d20 + stat + gateway profile, read on the margin 
 
   const parts = buildCardContext(save(10)).parts;
   ck("card breakdown lists the profile step",
-    parts.some(p => p.label === "Warrior profile" && p.value === 3), JSON.stringify(parts));
+    parts.some(p => p.label === "Guardian profile" && p.value === 3), JSON.stringify(parts));
   ck("a zero profile is left off the breakdown",
     !buildCardContext({ ...save(10), profileBonus: 0 }).parts.some(p => /profile/.test(p.label)));
 
@@ -485,17 +490,19 @@ console.log("\n=== Save rolls: d20 + stat + gateway profile, read on the margin 
   ck("no target = total only, no tier", tierAt(10, null) === undefined);
   ck("action dice add on top", computeTotal({ ...save(10), actionDice: [4] }) === 19);
 
-  // Core rules v0.37: Hardened Save steps are a separate, flat term on the card.
-  const hardened = { ...save(10), hardenedBonus: 2 };
-  ck("Hardened Save adds to the total (10 + 2 + 3 + 2 = 17)", computeTotal(hardened) === 17,
-    `got ${computeTotal(hardened)}`);
-  ck("card breakdown lists the Hardened Save term",
-    buildCardContext(hardened).parts.some(p => p.label === "Hardened Save" && p.value === 2));
-  ck("no Hardened Save = no breakdown line",
-    !buildCardContext(save(10)).parts.some(p => p.label === "Hardened Save"));
-  ck("Hardened Save can turn a Fail into a Success (15 vs 17)",
+  // Core rules v0.45: a trained Save adds its Specialization Die, the same die
+  // term every other roll uses. There is no flat Save term any more.
+  const trained = { ...save(10), specDie: 4, specDieSize: "d6" };
+  ck("trained Save adds its d6 (10 + 2 + 3 + 4 = 19)", computeTotal(trained) === 19, `got ${computeTotal(trained)}`);
+  ck("card breakdown lists the Specialization d6 as a die",
+    buildCardContext(trained).parts.some(p => p.label === "Specialization d6" && p.value === 4 && p.isDie));
+  ck("the trained die can turn a Fail into a Success (15 vs 17 -> 19 vs 17)",
     buildCardContext({ ...save(10), target: 17 }).tier?.key === "fail"
-    && buildCardContext({ ...hardened, target: 17 }).tier?.key === "success");
+    && buildCardContext({ ...trained, target: 17 }).tier?.key === "success");
+  ck("no Hardened Save line on any Save card",
+    !buildCardContext(trained).parts.some(p => /Hardened/.test(p.label)));
+  ck("a stray hardenedBonus on an old card adds nothing",
+    computeTotal({ ...save(10), hardenedBonus: 2 }) === 15);
 }
 
 console.log("\n=== Chat card renders without NaN in any combination ===");
@@ -674,8 +681,8 @@ const fs = await import("node:fs");
 const compile = rel => Handlebars.compile(fs.readFileSync(new URL(rel, import.meta.url), "utf8"));
 const badText = html => ["NaN", "undefined", "null"].filter(s => html.includes(s));
 
-/** Core rules v0.36: the Warrior's Save profile (Str +3, Dex +1, Con +3, Int 0, Wis 0, Cha -3). */
-const warriorProfile = { withstand: 3, reflexes: 1, fortitude: 3, composure: 0, resolve: 0, poise: -3 };
+/** Core rules v0.45: the Warrior's Save profile (Be Brave +3, Endure +3, Stand Firm +1, Clear Mind -3). */
+const warriorProfile = { standFirm: 1, evade: 0, endure: 3, clearMind: -3, seeThrough: 0, beBrave: 3, ironWill: 0 };
 
 /** Build and prepare a character the way Foundry would, with the given owned items. */
 const makeCharacter = (items, parent = { items }, defence = { misc: 0 }) => {
@@ -721,8 +728,15 @@ console.log("\n=== A Character with no Gateway derives every stat ===");
 console.log("\n=== Saves: stat bonus + gateway profile step ===");
 {
   // Test stats: str +2, dex +1, con +2, int +0, wis +1, cha +0.
-  // Warrior, core rules v0.36: Str +3, Dex +1, Con +3, Int 0, Wis 0, Cha -3.
-  const want = { withstand: 5, reflexes: 2, fortitude: 5, composure: 0, resolve: 1, poise: -3 };
+  // Warrior, core rules v0.45: Stand Firm +1, Endure +3, Clear Mind -3, Be Brave +3, the rest 0.
+  const want = { standFirm: 3, evade: 1, endure: 5, clearMind: -3, seeThrough: 1, beBrave: 3, ironWill: 0 };
+  const { SAVE_KEYS, SAVE_STATS, SAVE_LABELS, SAVE_COVERAGE } = await import("../module/config.mjs");
+  check("there are seven Saves", SAVE_KEYS.length === 7, SAVE_KEYS.join(", "));
+  check("Be Brave and Iron Will both roll on cha", SAVE_STATS.beBrave === "cha" && SAVE_STATS.ironWill === "cha");
+  check("every Save has a stat, a label and a coverage line",
+    SAVE_KEYS.every(k => SAVE_STATS[k] && SAVE_LABELS[k] && SAVE_COVERAGE[k]));
+  check("the labels are the act-names",
+    SAVE_KEYS.map(k => SAVE_LABELS[k]).join(", ") === "Stand Firm, Evade, Endure, Clear Mind, See Through, Be Brave, Iron Will");
   const warrior = makeCharacter([{ type: "gateway", name: "Warrior",
     system: { hpBonus: 6, saveProfile: warriorProfile } }]);
   for ( const [key, total] of Object.entries(want) ) {
@@ -730,6 +744,10 @@ console.log("\n=== Saves: stat bonus + gateway profile step ===");
     check(`Warrior ${key}: total ${total}`, s.total === total && s.total === s.statBonus + s.profile,
       JSON.stringify(s));
   }
+  check("Warrior: exactly seven Saves computed", Object.keys(warrior.saves).length === 7);
+  check("Warrior: the two cha Saves differ only by profile (Be Brave 3, Iron Will 0)",
+    warrior.saves.beBrave.statBonus === warrior.saves.ironWill.statBonus
+    && warrior.saves.beBrave.total === 3 && warrior.saves.ironWill.total === 0);
   check("Warrior: gatewayName recorded", warrior.gatewayName === "Warrior", `got ${warrior.gatewayName}`);
   check("Warrior: AC unaffected by profile (11)", warrior.ac === 11, `got ${warrior.ac}`);
 
@@ -743,62 +761,65 @@ console.log("\n=== Saves: stat bonus + gateway profile step ===");
 }
 
 /* -------------------------------------------- */
-/*  Hardened Save (core rules v0.37)            */
+/*  Trained Save (core rules v0.45)             */
 /* -------------------------------------------- */
 
-console.log("\n=== Hardened Save: each copy climbs one ladder step, gated by the profile ===");
+console.log("\n=== Trained Save: marks a Save trained, never a flat bonus ===");
 {
   const gateway = { type: "gateway", name: "Warrior", system: { hpBonus: 6, saveProfile: warriorProfile } };
-  const hs = save => ({ type: "feat", name: "Hardened Save", system: { mechanic: { kind: "hardenedSave", save } } });
-  const withFeats = (...saves) => makeCharacter([gateway, ...saves.map(hs)]);
-  const s = (c, key) => c.saves[key];
+  const ts = save => ({ type: "feat", name: "Trained Save", system: { mechanic: { kind: "trainedSave", save } } });
+  const withFeats = (...saves) => makeCharacter([gateway, ...saves.map(ts)]);
+  const base = withFeats();
 
-  // Cha -3 (cha +0): one copy patches it to 0; a second raises nothing.
-  let c = withFeats("poise");
-  check("Cha -3 + 1 copy -> 0 (total -3 -> 0)", s(c, "poise").total === 0 && s(c, "poise").hardened.bonus === 3,
-    JSON.stringify(s(c, "poise")));
-  c = withFeats("poise", "poise");
-  check("Cha -3 + 2 copies -> still 0; a hindrance lifts only to neutral",
-    s(c, "poise").total === 0 && s(c, "poise").hardened.wasted === 1, JSON.stringify(s(c, "poise")));
+  check("no Trained Save: no Save is trained", Object.values(base.saves).every(x => !x.trained));
 
-  // Int 0 (int +0): 0 -> +1 -> +3, never +5 (not gateway-Solid).
-  c = withFeats("composure", "composure");
-  check("Int 0 + 2 copies -> +3 (0 -> +1 -> +3)", s(c, "composure").total === 3, JSON.stringify(s(c, "composure")));
-  check("Int 0 climb costs 20 then 30 XP",
-    s(c, "composure").hardened.steps.map(x => x.cost).join(",") === "20,30", JSON.stringify(s(c, "composure").hardened));
-  c = withFeats("composure", "composure", "composure");
-  check("Int 0 + 3 copies -> capped at +3; Major needs a gateway-Solid Save",
-    s(c, "composure").total === 3 && s(c, "composure").hardened.wasted === 1, JSON.stringify(s(c, "composure")));
+  // Training the Warrior's -3 (Clear Mind) is allowed; it adds a die, not height.
+  let c = withFeats("clearMind");
+  check("Trained Save (Clear Mind): Clear Mind is trained", c.saves.clearMind.trained === true);
+  check("Trained Save (Clear Mind): total unchanged at -3 (no flat bonus)",
+    c.saves.clearMind.total === -3 && c.saves.clearMind.total === base.saves.clearMind.total, JSON.stringify(c.saves.clearMind));
+  check("Trained Save trains only its own Save",
+    Object.entries(c.saves).every(([k, x]) => (k === "clearMind") === x.trained));
+  check("every Save total equals stat + profile, trained or not",
+    Object.values(c.saves).every(x => x.total === x.statBonus + x.profile));
 
-  // Dex +1 (dex +1): one copy to +3.
-  c = withFeats("reflexes");
-  check("Dex +1 + 1 copy -> +3 (total 2 -> 4)", s(c, "reflexes").total === 4, JSON.stringify(s(c, "reflexes")));
+  // The two cha Saves are trained separately.
+  c = withFeats("beBrave");
+  check("Trained Save (Be Brave) does not train Iron Will", c.saves.beBrave.trained && !c.saves.ironWill.trained);
 
-  // Str +3 (str +2): gateway-Solid, so Major +5 is reachable, at 40 XP.
-  c = withFeats("withstand", "withstand");
-  check("Str +3 + 1 copy -> Major +5 (total 5 -> 7), cost 40",
-    s(c, "withstand").total === 7 && s(c, "withstand").hardened.steps[0].cost === 40
-    && s(c, "withstand").hardened.wasted === 1, JSON.stringify(s(c, "withstand")));
+  // Taken once per Save: a second copy on the same Save is flagged, not stacked.
+  c = withFeats("endure", "endure");
+  check("two copies on Endure: trained, 1 extra flagged, total unchanged",
+    c.saves.endure.trained && c.saves.endure.extraTrained === 1 && c.saves.endure.total === base.saves.endure.total,
+    JSON.stringify(c.saves.endure));
+  c = withFeats("endure", "evade");
+  check("copies on different Saves are fine: none flagged",
+    c.saves.endure.trained && c.saves.evade.trained && Object.values(c.saves).every(x => x.extraTrained === 0));
 
-  // Copies only touch their own Save.
-  check("a copy on Str leaves every other Save unchanged",
-    ["reflexes", "fortitude", "composure", "resolve", "poise"].every(k => s(c, k).total === s(warriorBase(), k).total));
-
-  // A copy with no Save chosen raises nothing but is counted for the sheet to flag.
+  // A copy with no Save chosen trains nothing but is counted for the sheet to flag.
   c = withFeats("");
-  check("Hardened Save with no Save chosen raises nothing, flagged",
-    c.unassignedHardenedSaves === 1 && Object.values(c.saves).every(x => x.hardened.bonus === 0));
+  check("Trained Save with no Save chosen trains nothing, flagged",
+    c.unassignedTrainedSaves === 1 && Object.values(c.saves).every(x => !x.trained));
 
-  // No gateway: every profile is 0, so the cap is +3.
-  const bare = makeCharacter([hs("withstand"), hs("withstand"), hs("withstand")]);
-  check("no gateway: Str 0 + 3 copies -> +3 (total 2 -> 5)", s(bare, "withstand").total === 5,
-    JSON.stringify(s(bare, "withstand")));
+  // No gateway: training still works.
+  const bare = makeCharacter([ts("standFirm")]);
+  check("no gateway: Trained Save (Stand Firm) trains it, total = str 2",
+    bare.saves.standFirm.trained && bare.saves.standFirm.total === 2, JSON.stringify(bare.saves.standFirm));
 
-  // A non-feat item claiming the mechanic is ignored.
-  const fake = makeCharacter([gateway, { type: "weapon", system: { mechanic: { kind: "hardenedSave", save: "poise" } } }]);
-  check("only feat items count", s(fake, "poise").total === -3);
+  // A non-feat item claiming the mechanic is ignored, and the old mechanic is gone.
+  const fake = makeCharacter([gateway, { type: "weapon", system: { mechanic: { kind: "trainedSave", save: "clearMind" } } }]);
+  check("only feat items count", !fake.saves.clearMind.trained);
+  const old = makeCharacter([gateway, { type: "feat", system: { mechanic: { kind: "hardenedSave", save: "clearMind" } } }]);
+  check("a leftover hardenedSave feat does nothing", old.saves.clearMind.total === -3 && !old.saves.clearMind.trained);
 
-  function warriorBase() { return makeCharacter([gateway]); }
+  const cfg = await import("../module/config.mjs");
+  check("the Hardened Save ladder is gone from config",
+    !("SAVE_LADDER" in cfg) && !("HARDENED_SAVE_COST" in cfg) && !("hardenedSaveCap" in cfg));
+  check("FEAT_MECHANICS offers trainedSave, not hardenedSave",
+    ("trainedSave" in cfg.FEAT_MECHANICS) && !("hardenedSave" in cfg.FEAT_MECHANICS));
+  const featModel = new models.feat({ mechanic: { kind: "trainedSave", save: "ironWill" } }, { parent: null });
+  check("a feat can store Trained Save on Iron Will",
+    featModel.mechanic.kind === "trainedSave" && featModel.mechanic.save === "ironWill");
 }
 
 /* -------------------------------------------- */
@@ -939,18 +960,46 @@ console.log("\n=== AC feats: gated on the category of the EQUIPPED armour ===");
   c = acOf([warrior, at, at, plate(), shieldItem()], { misc: 0 }, { dex: 20 });
   check("dex 20 extreme = AC 21, not hard-capped", c.ac === 21, `got ${c.ac}`);
   check("AC feats leave the Saves alone",
-    Object.values(acOf([warrior, at, at, plate()]).saves).every(x => x.hardened.bonus === 0));
+    Object.values(acOf([warrior, at, at, plate()]).saves).every(x => x.total === x.statBonus + x.profile && !x.trained));
 }
 
 /* -------------------------------------------- */
-/*  Seeded v0.37/v0.39 feats and v0.36 wording  */
+/*  Seeded v0.39/v0.45 feats and v0.45 wording  */
 /* -------------------------------------------- */
 
 console.log("\n=== Seeded content: the computed feats, and no retired Save names ===");
 {
   const feats = PACK_CONTENT["kd20.feats"];
   const kindOf = name => feats.find(f => f.name === name)?.system.mechanic?.kind;
-  check("Hardened Save is seeded with the hardenedSave mechanic", kindOf("Hardened Save") === "hardenedSave");
+  check("Trained Save is seeded with the trainedSave mechanic, no Save preset",
+    kindOf("Trained Save") === "trainedSave" && feats.find(f => f.name === "Trained Save").system.mechanic.save === "");
+  const trainedSeed = feats.find(f => f.name === "Trained Save")?.system;
+  check("Trained Save costs 20 XP and grants a Specialization Die",
+    trainedSeed?.costXp === 20 && trainedSeed?.grantsSpecializationDie === true);
+  check("Hardened Save is no longer seeded", !feats.some(f => f.name === "Hardened Save"));
+  const { RETIRED_CONTENT } = await import("../module/seed-content.mjs");
+  check("the seeder removes Hardened Save from the feats pack",
+    RETIRED_CONTENT["kd20.feats"]?.includes("Hardened Save"));
+  check("no retired entry is also seeded",
+    Object.entries(RETIRED_CONTENT).every(([pack, names]) => names.every(n => !(PACK_CONTENT[pack] ?? []).some(e => e.name === n))));
+  const prereq = name => feats.find(f => f.name === name)?.system.prerequisite ?? "";
+  check("Steel Discipline, Iron Resilience and Bulwark require a Trained Save (Stand Firm)",
+    ["Steel Discipline", "Iron Resilience", "Bulwark"].every(n => prereq(n).includes("Trained Save (Stand Firm)")),
+    ["Steel Discipline", "Iron Resilience", "Bulwark"].map(prereq).join(" | "));
+  check("Unbreakable requires Bulwark, which carries the Trained Save gate",
+    prereq("Unbreakable").includes("requires Bulwark (which already carries the Trained Save gate)"), prereq("Unbreakable"));
+  // Hardened Save may be named only where the text says it was retired/replaced.
+  const hardenedLeaks = Object.values(PACK_CONTENT).flat()
+    .flatMap(e => Object.entries(e.system).filter(([, v]) => typeof v === "string"
+      && /Hardened Save/.test(v.replace(/(retired|Replaces the retired) Hardened Save/g, "")))
+      .map(([k]) => `${e.name}.${k}`));
+  check("Hardened Save is mentioned only as retired", hardenedLeaks.length === 0, hardenedLeaks.join("; "));
+  // v0.45 retired the six stat-named Saves too.
+  const statSave = /\b(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Save\b/;
+  const statLeaks = Object.values(PACK_CONTENT).flat()
+    .flatMap(e => Object.entries(e.system).filter(([, v]) => typeof v === "string" && statSave.test(v))
+      .map(([k, v]) => `${e.name}.${k}: "${v.match(statSave)[0]}"`));
+  check("no retired stat-named Save in any seeded text", statLeaks.length === 0, statLeaks.join("; "));
   check("Armour Training is seeded with the armourTraining mechanic", kindOf("Armour Training") === "armourTraining");
   check("Unarmored Defense is seeded with the unarmoredDefense mechanic", kindOf("Unarmored Defense") === "unarmoredDefense");
   check("Armour Training costs 30, Unarmored Defense 30",
@@ -979,7 +1028,7 @@ console.log("\n=== Seeded content: the computed feats, and no retired Save names
   check("armour pack has exactly the four starter pieces", Object.keys(armour).length === 4, Object.keys(armour).join(", "));
 
   const { CONTENT_VERSION } = await import("../module/seed-content.mjs");
-  check("CONTENT_VERSION bumped to 9", CONTENT_VERSION === "9", `got ${CONTENT_VERSION}`);
+  check("CONTENT_VERSION bumped to 10", CONTENT_VERSION === "10", `got ${CONTENT_VERSION}`);
 }
 
 /* -------------------------------------------- */
@@ -1266,7 +1315,7 @@ const stubActor = () => {
     system: {
       stats: { str: stat(2), dex: stat(1), con: stat(0), int: stat(0), wis: stat(0), cha: stat(0) },
       actionDice: { value: 3, refresh: 3 },
-      saves: { withstand: { stat: "str", statBonus: 2, profile: 3, hardened: { bonus: 0 } } },
+      saves: { standFirm: { stat: "str", statBonus: 2, profile: 3, trained: false } },
       gatewayName: "Warrior"
     },
     async update(diff) { this.system.actionDice.value = diff["system.actionDice.value"]; }
@@ -1403,7 +1452,7 @@ console.log("\n=== v0.9.0 C: Specialization Die size + GM modifier ===");
   // SAFETY NET: None + 0 must be identical to today, for every roll kind.
   for ( const [kind, run] of [
     ["check", () => roll.rollCheck({ actor, statKey: "str", target: 13, specDieSize: "", modifier: 0 })],
-    ["save", () => roll.rollSave({ actor, saveKey: "withstand", target: 13, specDieSize: "", modifier: 0 })],
+    ["save", () => roll.rollSave({ actor, saveKey: "standFirm", target: 13, specDieSize: "", modifier: 0 })],
     ["attack", () => roll.rollAttack({ actor, weapon: stubWeapon("Sword", { damageDie: "d6" }), target: 13 })]
   ] ) {
     harness.reset();
@@ -1451,7 +1500,7 @@ console.log("\n=== v0.9.0 C: Specialization Die size + GM modifier ===");
   check("attack with d8 spec die rolls 1d8", harness.formulas.join(",") === "1d20,1d8", harness.formulas.join(","));
   harness.reset();
   harness.faces = [10, 7];
-  await roll.rollSave({ actor, saveKey: "withstand", specDieSize: "d10", target: null });
+  await roll.rollSave({ actor, saveKey: "standFirm", specDieSize: "d10", target: null });
   check("save with d10 spec die rolls 1d10", harness.formulas.join(",") === "1d20,1d10", harness.formulas.join(","));
 
   // GM modifier.
@@ -1494,6 +1543,16 @@ console.log("\n=== v0.9.0 C: Specialization Die size + GM modifier ===");
     dialogHtml.includes("d8/d10/d12 = Convergence (v0.44 playtest)")
     && /<input[^>]*type="number" name="modifier" value="0"/.test(dialogHtml)
     && dialogHtml.includes("Modifier (situational ±, e.g. ±1/3/5 or in between)"));
+  check("dialog: untrained, no 'trained' note", !dialogHtml.includes("This Save is trained"));
+  // Core rules v0.45: a trained Save's dialog opens with a d6 picked.
+  submit = { target: "", specDieSize: "d6", modifier: 0 };
+  await roll.promptRollOptions("Stand Firm Save", "Attacker's total / DC", { specDieSize: "d6" });
+  check("trained Save dialog: d6 selected, None not selected, trained note shown",
+    /<option value="d6" selected>d6<\/option>/.test(dialogHtml) && /<option value="">None<\/option>/.test(dialogHtml)
+    && (dialogHtml.match(/ selected/g) ?? []).length === 1 && dialogHtml.includes("This Save is trained, so a d6 is picked"));
+  await roll.promptRollOptions("Stand Firm Save", "DC", { specDieSize: "d20" });
+  check("dialog: an unknown default die falls back to None",
+    /<option value="" selected>None<\/option>/.test(dialogHtml) && !dialogHtml.includes("This Save is trained"));
   submit = { target: "", specDieSize: "", modifier: 0 };
   const atkOpts = await roll.promptAttackOptions("Sword Attack", []);
   check("promptAttackOptions returns specDieSize and modifier alongside the target fields",
