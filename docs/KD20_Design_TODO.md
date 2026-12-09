@@ -1,6 +1,6 @@
 # KD20 — Design Session TODO
 
-**Version: v0.14 — 2026-10-14** *(against Core Rules v0.44 / Feats v0.44 — all defense work resolved AND SHIPPED to Foundry (system 0.8.0, merged to main): saves rename, Hardened Save, AC feats, Fitting Save, capability roll-types, armour table + equippable armour items — all tested live. Recent design (docs-only, Foundry deferred to the active-feats pass): Devotion feats (§2e, Vow + Breach Ladder, god Kael + Smite); Interpose brace (§2f, d6+con, con-once, found vs. Grush); HP feats + "rarely-sell-height" reword (§2g); **🧪 die-step Convergence + reborn Master Feat (§2h, PLAYTEST — supersedes the §2d Modifier version: one die stepping d6→d8→d10→d12, Master Feat now a step not a 2nd d6, re-priced 30, confirm at the table).** Distance now measured in **units ("un")**, 1 un ≈ 2m (v0.43). Next big design piece: the active-feats architecture (§5). A small Foundry polish backlog is tracked below §2c.)*
+**Version: v0.15 — 2026-12-08** *(against Core Rules v0.45 / Feats v0.45 — SAVES-AS-COMPONENT promoted to canon (§2i): the seven named Saves (Stand Firm / Evade / Endure / Clear Mind / See Through / Be Brave / Iron Will) replace the six stat-Saves; profiles re-keyed; Hardened Save → Trained Save (Saves no longer sell flat height); Fitting Save now swaps the whole Save at a cost; all four docs (Rules, Feats, QR, Sheet) updated. Foundry migration (new `save` component, re-keyed profiles, retire Hardened Save) is the next release-sized Foundry job (§2i change-list). Prior: against Core Rules v0.44 / Feats v0.44 — all defense work resolved AND SHIPPED to Foundry (system 0.8.0, merged to main): saves rename, Hardened Save, AC feats, Fitting Save, capability roll-types, armour table + equippable armour items — all tested live. Recent design (docs-only, Foundry deferred to the active-feats pass): Devotion feats (§2e, Vow + Breach Ladder, god Kael + Smite); Interpose brace (§2f, d6+con, con-once, found vs. Grush); HP feats + "rarely-sell-height" reword (§2g); **🧪 die-step Convergence + reborn Master Feat (§2h, PLAYTEST — supersedes the §2d Modifier version: one die stepping d6→d8→d10→d12, Master Feat now a step not a 2nd d6, re-priced 30, confirm at the table).** Distance now measured in **units ("un")**, 1 un ≈ 2m (v0.43). Next big design piece: the active-feats architecture (§5). A small Foundry polish backlog is tracked below §2c.)*
 
 The playable Foundry system and the five-gateway catalogue (Warrior, Scout, Adept, Guardian, Face — 34 feats) are built. Populating the catalogue surfaced a set of **referenced-but-undefined terms** and some **rules gaps** the gateways lean on. This doc is the roadmap for the next focused *design* session. Most items interlock, so they should be tackled together, not piecemeal.
 
@@ -22,7 +22,7 @@ The defense model is settled, **playtest-blessed**, and the save naming is now f
 
 ---
 
-## 1. Save-raising feats — AUTHORED ✅ (v0.37)
+## 1. Save-raising feats — AUTHORED (v0.37) → ♻️ RETIRED & REPLACED by Trained Save (v0.45, §2i)
 
 **Done.** The naming was settled in v0.36 (six stat-name Saves), and the feat itself is now authored in `KD20_Feats.md`:
 - **Hardened Save** — one **parameterized universal feat** (taken per-Statistic, repeated to climb), matching the Weapon Master pattern. Raises one Save one flat ladder step (−3→0→+1→+3→+5).
@@ -149,11 +149,39 @@ The defense model is settled, **playtest-blessed**, and the save naming is now f
 
 **Foundry: NOT YET** — now a die-SIZE pick (d6/d8/d10/d12) rather than a +N modifier; folds into the active-feats / contest-macro work. Simpler than the old modifier picker, actually.
 
+## 2i. Saves-as-Component — the seven named Saves + Trained Save — PROMOTED TO CANON ✅ (v0.45)
+
+**The journey:** the v0.36 model (six stat-named Saves + Hardened Save flat-height feat) had two itches. (1) The Charisma Save covered too much — fear *and* domination *and* intimidation *and* crowd all on one stat, so the Warrior's single −3 there was an over-broad soft spot. (2) Hardened Save was the one place a feat sold **flat height on a roll**, the lone exception to an otherwise-clean principle. A mid-October "scrap saves, make them feats" idea was floated and **talked back out** (feats-as-resistance "paves over the subtlety between active use of an ability and the passive resistance of saves" — landed on no change *then*). The refactor that stuck came later, designed end-to-end, sim-validated, and **banked as a DRAFT to simmer** before promotion. Promoted here.
+
+**What changed (now canon across Rules / Feats / Quick Reference / Character Sheet):**
+- **Seven named Saves, named for the *act* of resisting** (not the stat): **Stand Firm** (str), **Evade** (dex), **Endure** (con), **Clear Mind** (int), **See Through** (wis), **Be Brave** (cha), **Iron Will** (cha).
+- **Charisma split into two Saves** — the over-broad −3 fix. **Be Brave** = a forced *feeling* (fear, terror, intimidation); **Iron Will** = forced *action/control* (domination, compulsion, charm, possession). Table test: *making me feel* → Be Brave; *making me do* → Iron Will. The mental grid is now a clean four-way: **altered thoughts → Clear Mind · fooled senses → See Through · forced feeling → Be Brave · forced action → Iron Will.**
+- **Profiles re-keyed** (template unchanged — 2 Solid / 1 Minor / 1 −3 / 3 none across the seven): **Warrior** Be Brave+3 / Endure+3 / Stand Firm+1 / **Clear Mind −3** (a far better fighter-weakness than "secretly a coward"); **Scout** Evade+3 / See Through+3 / Stand Firm+1 / **Iron Will −3**; **Adept** Clear Mind+3 / See Through+3 / Iron Will+1 / **Endure −3**; **Guardian** Stand Firm+3 / Endure+3 / Iron Will+1 / **Evade −3**; **Face** Iron Will+3 / Be Brave+3 / See Through+1 / **Endure −3**. Every Save is some calling's +3 (no coverage holes); Warrior & Guardian (once near-identical) now share only Endure.
+- **Hardened Save RETIRED → Trained Save.** A Save is now trained by a **Specialization Die** (the Trained Save feat, 20 XP, once per Save), stepping d6→d12 like any other Spec Die — so a Save feat is **breadth, not flat height.** This **kills the one roll-based height exception**, so the principle is now absolute: **"feats never sell height on a roll"** (AC and HP remain, but neither is a roll bonus — AC is a static target, HP a damage buffer). Training your gateway's −3 is a **fiction-gated character arc** (sim: −3+d6 patches the hole without catching an untrained +3 — a ~12-pt gap holds at every DC tier).
+- **Fitting Save upgraded** — now swaps the **whole Save** (stat + value + die), not just the stat, and may carry a **COST** (reroute, don't erase): the braced-shield (cost: exposure) and hold-the-beam (cost: delay — "it delays the inevitable") are the teaching pair.
+
+**Sim (both gates cleared):** neutral Saves (0) ≡ bare d20+stat (no lethality change); apex trade old +5-flat ≈ 60% at Hard vs new +3+d6 ≈ 68% / +d8 72% / +d10 78% / +d12 81%; niche gap trained −3 ≈ 37.6% vs untrained +3 50% at Hard (~12 pts) — the trained weak-Save never catches the untrained specialist. **DC pass:** Saves roll vs the attacker's *total* (a contest), so they self-scale — **no DC retune needed.**
+
+**Deferred (parked, not built):**
+- **Steadfast feat** — floor the Trained-Save die's roll at 4 (the reliability option, mirroring the gateway boost-floors). Author when Trained Save has table time.
+- **Charm as a possible 8th Save** — considered, rejected for now; charm defaults to Iron Will, rerouteable to See Through. Revisit only if play shows constant friction.
+- **A Decisive-brace / heroic Guardian feat** (from §2f) still parked.
+
+**Docs:** Rules → v0.45, Feats → v0.45, Quick Reference → v0.45, Character Sheet → v0.45 (restructured to a 6-stat table + a 7-Save table, since cha now has two Saves). Draft `claude/KD20_Saves_DRAFT.md` is now promoted; `claude/KD20_Charisma_Followers_SEED.md` remains a seed (Leader-gateway + layered-followers subsystem — unbuilt, deliberately parked).
+
+**Foundry: NOT YET — a release-sized job (change-list below).**
+- **New `save` component / item type** OR re-key the existing `saveProfile`: the seven Saves need keys (`standFirm`, `evade`, `endure`, `clearMind`, `seeThrough`, `beBrave`, `ironWill`), each mapping to its stat (str/dex/con/int/wis/**cha**/**cha** — note two cha Saves). `SAVE_LABELS` → the act-names. This is a real **data migration** of `saveProfile` (the stat-keyed six → act-keyed seven), so bump `CONTENT_VERSION` and reseed the five gateway profiles.
+- **Retire the Hardened Save computing feat** → replace with a **Trained Save** feat that grants a **Spec Die on a chosen Save** (the die-size pick already coming for convergence/mastery applies). No more flat-save-height contribution in the AC/Save compute.
+- **Fitting Save stays GM-adjudication** (no code).
+- Reserve this as its own branch/PR after the active-feats / contest-macro work, since the Trained-Save die rides the same die-size plumbing.
+
 ## Foundry Polish Backlog (small, non-blocking — pick up any time)
 
 Minor UX / cleanup items found during testing. None affect correctness.
 - **Hide the `isShield` toggle on body-armour items.** Right now the Shield checkbox shows on every armour item, so a player can accidentally flip a body armour (e.g. Chain Mail) into a shield — which reclassifies it and empties the armour slot (hit this in v0.40 testing; no data bug, just a confusing trap). Fix: make `isShield` a fixed property set at creation (seeds already set it right), and **hide/disable the toggle on items whose category is set** (body armour). Shields are their own seeded item. Low effort, removes the main sharp edge of the equip UI.
 - *(add further polish items here as they surface)*
+
+*→ The **current state of the Foundry code** (what's shipped in v0.9.0, the initiative + target-aware-attack work, and the full implementation backlog — finesse damage-stat-follows-attack, "needs X" chat-card hints, defeated-combatant skip test) lives in **`claude/KD20_Foundry_Build_Log.md`**. That doc is the implementation record; this one stays the design roadmap.*
 
 ## 2b. AC-boosting feats — AUTHORED ✅ (v0.39)
 
@@ -197,6 +225,8 @@ A whole family of feats need to *do* something mechanical when used, and the dat
 - **Resist-check feats** (Blast → Dexterity Save; Taunt, Rattled → Charisma Save contest) — **resolved: a Save IS a contest** (attacker's total vs. the defender's rolled Save) — no separate resist-check branch needed.
 - **Self-effect feats** (Adrenaline Rush — spend a die, heal the roll).
 Design **one coherent system** covering these. Then build in Foundry and retrofit the spells/strikes/social-attacks.
+
+*→ **Threat/NPC design inputs** (raw playtest observations — monster Action-Dice as the difficulty dial, gateway-monsters as elites, the goblin-out-armours-the-Warrior problem, the "spend an Action Die to heal an Action Die's worth of HP" boss ability that worked well) are captured in **`claude/KD20_Foundry_Build_Log.md`**. They're not design-decided yet; promote the settled parts here when the threat system comes up for a real design pass.*
 
 ## 6. Known, already-decided, or deferred (no action unless revisited)
 

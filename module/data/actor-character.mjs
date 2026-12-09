@@ -14,7 +14,7 @@
  */
 
 import {
-  STAT_KEYS, STAT_LABELS, SAVE_KEYS, SAVE_STATS, SAVE_LADDER, HARDENED_SAVE_COST, hardenedSaveCap,
+  STAT_KEYS, STAT_LABELS, SAVE_KEYS, SAVE_STATS,
   ARMOUR_CATEGORIES, ARMOUR_TRAINING_MAX
 } from "../config.mjs";
 
@@ -100,9 +100,9 @@ export default class KD20CharacterData extends foundry.abstract.TypeDataModel {
     const hpBonus = gateway?.system?.hpBonus;
     this.gatewayHpBonus = Number.isFinite(hpBonus) ? hpBonus : 0;
 
-    // Owned feats that the sheet computes (core rules v0.37/v0.39), grouped by
+    // Owned feats that the sheet acts on (core rules v0.39/v0.45), grouped by
     // `system.mechanic.kind`. Each owned copy is one purchase.
-    const feats = { hardenedSave: [], armourTraining: [], unarmoredDefense: [] };
+    const feats = { trainedSave: [], armourTraining: [], unarmoredDefense: [] };
     for ( const item of this.parent?.items ?? [] ) {
       if ( item.type !== "feat" ) continue;
       const kind = item.system?.mechanic?.kind;
@@ -115,10 +115,12 @@ export default class KD20CharacterData extends foundry.abstract.TypeDataModel {
 
     this.hp.max = 10 + this.stats.con.bonus + this.stats.wis.bonus + this.gatewayHpBonus;
 
-    // Core rules v0.34: the six rolled Saves. Each is 1d20 + stat + the gateway's
-    // profile step (+ Hardened Save steps, v0.37); only the static part is
-    // computed here, the d20 is rolled at the table. A missing gateway or profile
-    // value counts 0.
+    // Core rules v0.45: the seven rolled Saves (two on cha, so this loops over the
+    // Saves, not the stats). Each is 1d20 + stat + the gateway's profile step;
+    // only that static part is computed here, the d20 is rolled at the table. A
+    // missing gateway or profile value counts 0.
+    // A Trained Save (v0.45) adds no number: it marks the Save `trained`, and
+    // the roll dialog then starts with a d6 Specialization Die picked.
     // TODO: with several gateways, read the PRIMARY gateway's profile only (for
     // now this is simply the first gateway).
     this.gatewayName = gateway?.name ?? null;
@@ -128,15 +130,18 @@ export default class KD20CharacterData extends foundry.abstract.TypeDataModel {
       const step = gateway?.system?.saveProfile?.[key];
       const profile = Number.isFinite(step) ? step : 0;
       const statBonus = this.stats[stat].bonus;
-      const owned = feats.hardenedSave.filter(f => f.system.mechanic.save === key).length;
-      const hardened = KD20CharacterData.climbSave(profile, owned);
+      // Trained Save is taken once per Save; extra copies do nothing, and the
+      // sheet flags them.
+      const copies = feats.trainedSave.filter(f => f.system.mechanic.save === key).length;
       this.saves[key] = {
-        stat, statBonus, profile, hardened,
-        total: statBonus + profile + hardened.bonus
+        stat, statBonus, profile,
+        trained: copies > 0,
+        extraTrained: Math.max(copies - 1, 0),
+        total: statBonus + profile
       };
     }
-    // Hardened Save copies with no Save chosen raise nothing; the sheet flags them.
-    this.unassignedHardenedSaves = feats.hardenedSave.filter(f => !SAVE_KEYS.includes(f.system.mechanic.save)).length;
+    // Trained Save copies with no Save chosen train nothing; the sheet flags them.
+    this.unassignedTrainedSaves = feats.trainedSave.filter(f => !SAVE_KEYS.includes(f.system.mechanic.save)).length;
 
     // Initiative stores only the BONUS. The actual roll is 1d20 + this, made
     // fresh each round.
@@ -238,33 +243,6 @@ export default class KD20CharacterData extends foundry.abstract.TypeDataModel {
     parts.push({ label: "Misc", value: this.defence.misc });
     this.acParts = parts;
     return parts.reduce((sum, p) => sum + p.value, 0);
-  }
-
-  /* -------------------------------------------- */
-
-  /**
-   * Core rules v0.37: climb a Save up the Modifier Ladder with Hardened Save.
-   *
-   * Each purchase buys the next rung above the current value (-3 -> 0 -> +1 ->
-   * +3 -> +5), up to the cap the gateway profile allows (see hardenedSaveCap).
-   * Purchases beyond the cap raise nothing and are reported as `wasted`.
-   *
-   * @param {number} profile   The gateway profile step for this Save.
-   * @param {number} owned     How many Hardened Save copies target this Save.
-   * @returns {{owned: number, applied: number, wasted: number, bonus: number, cap: number,
-   *            steps: Array<{from: number, to: number, cost: number}>}}
-   */
-  static climbSave(profile, owned) {
-    const cap = hardenedSaveCap(profile);
-    const steps = [];
-    let value = profile;
-    for ( let i = 0; i < owned; i++ ) {
-      const next = SAVE_LADDER.find(rung => rung > value);
-      if ( (next === undefined) || (next > cap) ) break;
-      steps.push({ from: value, to: next, cost: HARDENED_SAVE_COST[next] });
-      value = next;
-    }
-    return { owned, applied: steps.length, wasted: owned - steps.length, bonus: value - profile, cap, steps };
   }
 
   /* -------------------------------------------- */

@@ -93,71 +93,52 @@ export const FEAT_TYPES = {
 };
 
 /**
- * Core rules v0.34: the six rolled Saves, one per Statistic, in display order
- * (the same order as STAT_KEYS). Each Save rolls 1d20 + its stat + the primary
- * gateway's profile step + any Hardened Save steps.
+ * Core rules v0.45: the seven rolled Saves, in display order. Each is named for
+ * the ACT of resisting and fixed to one Statistic; Charisma owns two (Be Brave
+ * resists a forced feeling, Iron Will a forced action). So there is no longer
+ * one Save per stat: always loop over SAVE_KEYS, never over STAT_KEYS.
  *
- * Core rules v0.36 renamed the Saves to bare stat names ("Strength Save", ...).
- * The keys are the retired flavour names, kept as stable data keys so the
- * rename only touches labels: withstand = Strength, reflexes = Dexterity,
- * fortitude = Constitution, composure = Intelligence, resolve = Wisdom,
- * poise = Charisma. Never show a key to a player; use SAVE_LABELS.
+ * Each Save rolls 1d20 + its stat + the primary gateway's profile step (+ one
+ * Specialization Die when trained). Never show a key to a player; use SAVE_LABELS.
  */
-export const SAVE_KEYS = ["withstand", "reflexes", "fortitude", "composure", "resolve", "poise"];
+export const SAVE_KEYS = ["standFirm", "evade", "endure", "clearMind", "seeThrough", "beBrave", "ironWill"];
 
 /** The Statistic each Save is rolled on. */
 export const SAVE_STATS = {
-  withstand: "str",
-  reflexes: "dex",
-  fortitude: "con",
-  composure: "int",
-  resolve: "wis",
-  poise: "cha"
+  standFirm: "str",
+  evade: "dex",
+  endure: "con",
+  clearMind: "int",
+  seeThrough: "wis",
+  beBrave: "cha",
+  ironWill: "cha"
 };
 
-/** Display names for the six Saves (core rules v0.36). */
+/** Display names for the seven Saves (core rules v0.45). */
 export const SAVE_LABELS = {
-  withstand: "Strength Save",
-  reflexes: "Dexterity Save",
-  fortitude: "Constitution Save",
-  composure: "Intelligence Save",
-  resolve: "Wisdom Save",
-  poise: "Charisma Save"
+  standFirm: "Stand Firm",
+  evade: "Evade",
+  endure: "Endure",
+  clearMind: "Clear Mind",
+  seeThrough: "See Through",
+  beBrave: "Be Brave",
+  ironWill: "Iron Will"
 };
 
 /**
- * What each Save defends against (core rules v0.36, Defenses table). The three
- * mental Saves split as Int = the mind, Wis = perception, Cha = the will.
+ * What each Save is the default for (core rules v0.45, Defenses table). The
+ * mental grid: altered thoughts -> Clear Mind, fooled senses -> See Through,
+ * forced feeling -> Be Brave, forced action -> Iron Will.
  */
 export const SAVE_COVERAGE = {
-  withstand: "Being shoved, grappled, tripped, overborne, moved against your will.",
-  reflexes: "Area effects, blasts, traps — anything you dodge clear of.",
-  fortitude: "Poison, disease, exhaustion, raw bodily assault.",
-  composure: "The mind — telepathy, mind-reading, memory tampering, logic-scrambling confusion.",
-  resolve: "Perception — illusion, deception, sensing wrongness, spotting the trap.",
-  poise: "The self, force of will — domination, compulsion, possession, fear, intimidation, a crowd turning."
+  standFirm: "Shove, grapple, trip, forced movement, being knocked down.",
+  evade: "Blasts, areas, traps, falling objects.",
+  endure: "Poison, disease, exhaustion, pain.",
+  clearMind: "Altered thoughts: telepathy, memory tampering, confusion, implanted belief.",
+  seeThrough: "Fooled senses: illusion, deception, sensing wrongness.",
+  beBrave: "Forced feeling: fear, intimidation, panic, terror, being cowed.",
+  ironWill: "Forced action: domination, compulsion, charm, possession, being commanded."
 };
-
-/**
- * Core rules v0.37, Hardened Save: the Modifier-Ladder rungs a Save climbs (one
- * purchase per rung), and the XP price keyed by the rung being bought:
- * -3 -> 0 costs 20, 0 -> +1 costs 20, +1 -> +3 costs 30, +3 -> +5 costs 40.
- */
-export const SAVE_LADDER = [-3, 0, 1, 3, 5];
-export const HARDENED_SAVE_COST = { 0: 20, 1: 20, 3: 30, 5: 40 };
-
-/**
- * The highest value Hardened Save may lift a Save to, given its gateway profile
- * step (core rules v0.37): Major (+5) only on a gateway-Solid (+3) Save, and a
- * gateway hindrance lifts toward neutral only (to 0).
- * @param {number} profile   The gateway profile step.
- * @returns {number}
- */
-export function hardenedSaveCap(profile) {
-  if ( profile < 0 ) return 0;
-  if ( profile >= 3 ) return 5;
-  return 3;
-}
 
 /**
  * Armour item categories (core rules v0.39). The AC feats are gated on the
@@ -175,13 +156,15 @@ export const ARMOUR_CATEGORIES = {
 export const ARMOUR_TRAINING_MAX = 2;
 
 /**
- * Feats whose effect the character sheet computes (core rules v0.37/v0.39).
- * Every other feat is descriptive, the blank choice. A feat item opts in by
- * setting `system.mechanic.kind` to one of these keys.
+ * Feats the character sheet acts on (core rules v0.39/v0.45). Every other feat
+ * is descriptive, the blank choice. A feat item opts in by setting
+ * `system.mechanic.kind` to one of these keys. Trained Save (v0.45, replacing
+ * Hardened Save) adds no number: it marks a Save as trained, so its roll dialog
+ * starts with a d6 Specialization Die picked.
  */
 export const FEAT_MECHANICS = {
   "": "None (descriptive only)",
-  hardenedSave: "Hardened Save",
+  trainedSave: "Trained Save",
   armourTraining: "Armour Training",
   unarmoredDefense: "Unarmored Defense"
 };

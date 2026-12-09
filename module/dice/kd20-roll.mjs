@@ -48,9 +48,9 @@ export const TIERS = {
  */
 export function computeTotal(state) {
   const actionDice = (state.actionDice ?? []).reduce((sum, face) => sum + face, 0);
-  // profileBonus (v0.34) and hardenedBonus (v0.37) exist only on Save rolls;
-  // modifier (v0.9.0) is the GM's situational ±. Older cards lack them.
-  return state.d20 + state.statBonus + (state.profileBonus ?? 0) + (state.hardenedBonus ?? 0)
+  // profileBonus (v0.34) exists only on Save rolls; modifier (v0.9.0) is the
+  // GM's situational ±. Older cards lack them.
+  return state.d20 + state.statBonus + (state.profileBonus ?? 0)
     + (state.specDie ?? 0) + (state.modifier ?? 0) + actionDice;
 }
 
@@ -301,10 +301,11 @@ export async function rollCheck({ actor, statKey, target = null, specDieSize = "
 }
 
 /**
- * Roll one of the six Saves and post it to chat. Core rules v0.34.
+ * Roll one of the seven Saves and post it to chat. Core rules v0.34/v0.45.
  *
- * Exactly a stat check with two more terms — the gateway profile step and any
- * Hardened Save steps (v0.37) — so it shares the chat card, the Action Dice button and the margin ladder. The target
+ * Exactly a stat check with one more term, the gateway profile step, so it
+ * shares the chat card, the Action Dice button and the margin ladder. A trained
+ * Save (v0.45) adds its Specialization Die like any other roll. The target
  * is usually the attacker's total (a Save is a contest); a tie is a Success, so
  * the defense holds.
  *
@@ -331,14 +332,14 @@ export async function rollSave({ actor, saveKey, target = null, specDieSize = ""
   const state = {
     version: 1,
     kind: "save",
-    label: SAVE_LABELS[saveKey],
+    // The card title reads "Stand Firm Save"; the sheet row is just "Stand Firm".
+    label: `${SAVE_LABELS[saveKey]} Save`,
     actorUuid: actor.uuid,
     saveKey,
     statKey: save.stat,
     statBonus: save.statBonus,
     profileBonus: save.profile,
     profileLabel: actor.system.gatewayName ?? "Gateway",
-    hardenedBonus: save.hardened?.bonus ?? 0,
     d20: d20.total,
     specDie,
     specDieSize: specDieSize || null,
@@ -562,9 +563,6 @@ export function buildCardContext(state, { isRepost = false } = {}) {
   if ( state.profileBonus ) {
     parts.push({ label: `${state.profileLabel ?? "Gateway"} profile`, value: state.profileBonus });
   }
-  if ( state.hardenedBonus ) {
-    parts.push({ label: "Hardened Save", value: state.hardenedBonus });
-  }
   if ( state.specDie !== null ) {
     // Cards from before v0.9.0 store no size; theirs was always a d6.
     parts.push({ label: `Specialization ${state.specDieSize || "d6"}`, value: state.specDie, isDie: true });
@@ -739,14 +737,17 @@ async function promptActionDiceCount(pool) {
  * Ask for a DC, the Specialization Die size (if any) and a GM modifier.
  * @param {string} title
  * @param {string} targetLabel   "DC" for checks, "Target AC" for attacks.
+ * @param {object} [options]
+ * @param {string} [options.specDieSize]   The die picked when the dialog opens: "d6"
+ *                                          for a trained Save (v0.45), else "" (None).
  * @returns {Promise<{target: number|null, specDieSize: string, modifier: number}|null>}
  */
-export async function promptRollOptions(title, targetLabel = "DC") {
+export async function promptRollOptions(title, targetLabel = "DC", { specDieSize = "" } = {}) {
   const result = await promptDialog(title, `
       <div class="form-group">
         <label for="kd20-target">${targetLabel}</label>
         <input id="kd20-target" type="number" name="target" step="1" placeholder="leave blank for none" autofocus>
-      </div>`);
+      </div>`, { specDieSize });
   if ( !result ) return null;
   return { target: parseTarget(result.target), ...readDialogOptions(result) };
 }
@@ -828,20 +829,26 @@ export function readDialogOptions(result) {
  * Specialization Die size, the GM modifier and the DC guide.
  * @param {string} title
  * @param {string} targetHtml
+ * @param {object} [options]
+ * @param {string} [options.specDieSize]   The die picked when the dialog opens ("" = None).
  * @returns {Promise<object|null>}
  */
-async function promptDialog(title, targetHtml) {
+async function promptDialog(title, targetHtml, { specDieSize = "" } = {}) {
   const { DialogV2 } = foundry.applications.api;
+  const picked = SPEC_DIE_SIZES.includes(specDieSize) ? specDieSize : "";
+  const option = (value, label) => `<option value="${value}"${value === picked ? " selected" : ""}>${label}</option>`;
+  const trainedNote = picked ? `
+      <p class="notes">This Save is trained, so a ${picked} is picked. Set None if its trigger does not fire.</p>` : "";
   return DialogV2.input({
     window: { title },
     content: `${targetHtml}
       <div class="form-group">
         <label for="kd20-spec">Specialization Die</label>
         <select id="kd20-spec" name="specDieSize">
-          <option value="" selected>None</option>
-          ${SPEC_DIE_SIZES.map(size => `<option value="${size}">${size}</option>`).join("")}
+          ${option("", "None")}
+          ${SPEC_DIE_SIZES.map(size => option(size, size)).join("")}
         </select>
-      </div>
+      </div>${trainedNote}
       <p class="notes">
         Pick a die size only if a feat fires. d8/d10/d12 = Convergence (v0.44 playtest).
         One die only.

@@ -5,9 +5,10 @@
  * player makes a roll they tick "apply a Specialization Die" themselves and the
  * system adds one d6. Auto-detecting which feat applies is a later enhancement.
  *
- * The exception is the defensive-height feats (Hardened Save, Armour Training,
- * Unarmored Defense): they are flat and always on, so `mechanic` tells the
- * character model to fold them into the computed Saves and AC.
+ * The exceptions are the AC feats (Armour Training, Unarmored Defense), which
+ * are flat and always on, and Trained Save, which marks a Save as trained:
+ * `mechanic` tells the character model to fold them into the computed AC and
+ * Saves.
  */
 
 import { FEAT_TYPES, FEAT_MECHANICS, SAVE_LABELS } from "../config.mjs";
@@ -54,16 +55,17 @@ export default class KD20FeatData extends foundry.abstract.TypeDataModel {
       vow: new fields.StringField({ required: true, blank: true, initial: "" }),
       dormant: new fields.BooleanField({ required: true, initial: false }),
 
-      // Core rules v0.37/v0.39: the few feats the character sheet computes.
+      // Core rules v0.39/v0.45: the few feats the character sheet acts on.
       // Blank `kind` = descriptive only. Each owned copy is one purchase:
-      // Hardened Save raises `save` one ladder step; Armour Training adds +1 AC
-      // (max 2 copies count); Unarmored Defense swaps the AC formula. Their
-      // requirements are checked in the character model, not here.
+      // Trained Save trains `save` (a Specialization Die, never a flat bonus;
+      // once per Save); Armour Training adds +1 AC (max 2 copies count);
+      // Unarmored Defense swaps the AC formula. Their requirements are checked
+      // in the character model, not here.
       mechanic: new fields.SchemaField({
         kind: new fields.StringField({
           required: true, blank: true, initial: "", choices: FEAT_MECHANICS
         }),
-        // Hardened Save only: which Save this purchase raises.
+        // Trained Save only: which Save this purchase trains.
         save: new fields.StringField({
           required: true, blank: true, initial: "",
           choices: { "": "(none)", ...SAVE_LABELS }

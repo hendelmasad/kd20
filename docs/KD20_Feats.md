@@ -1,11 +1,11 @@
 # KD20 — Feats & Gateways
-**Version: v0.44 — 2026-10-14** *(companion to Core Rules v0.44; 🧪 PLAYTEST: die-step Master Feat, 30 XP)*
+**Version: v0.45 — 2026-12-08** *(companion to Core Rules v0.45; 🧪 PLAYTEST: die-step Master Feat, 30 XP. Saves-as-Component: seven named Saves, re-keyed profiles, Hardened Save → Trained Save)*
 
 *The capability content layer. Cluster feats are the narrow d6-on-trigger capabilities of the KD20 Capabilities system; a **gateway** is an identity (calling, profession, culture) that opens a curated menu of them. Feats are authored **once** in the Feat Library and referenced by every gateway that offers them — so overlapping gateways share one feat rather than duplicating it.*
 
 *Feats ported and translated from the MYD20 Branch resource through KD20's decisions (see the Feat Translation Guide). Costs and details provisional; this is a growing document — five gateways built so far (Warrior, Scout, Adept, Guardian, Face); further gateways follow the same treatment.*
 
-*Save vocabulary (v0.36): the six Saves are named for their Statistic — **Strength Save, Dexterity Save, Constitution Save, Intelligence Save, Wisdom Save, Charisma Save**. A "resist feat" that raises a Save names the stat (e.g. "a Strength Save feat"). See Core Rules → Defenses. Retired flavour names, for anyone reading older feat text: Strength = "Withstand," Dexterity = "Reflexes," Constitution = "Fortitude/Endurance," Intelligence = "Composure," Wisdom = "Resolve/discernment," Charisma = "Poise."*
+*Save vocabulary (v0.45): the seven Saves are named for the **act of resisting** — **Stand Firm** (str), **Evade** (dex), **Endure** (con), **Clear Mind** (int), **See Through** (wis), **Be Brave** (cha), **Iron Will** (cha). A feat that trains a Save is a **Trained Save (X)** feat — it grants a Specialization Die on that Save (there is no flat-height save feat anymore; the old Hardened Save is retired). A prerequisite "requires a Trained Save (Stand Firm)" is met by owning that Trained Save or any gateway feat that grants a Spec Die on it. See Core Rules → Defenses. Retired names, so older feat text still parses: the six stat-named Saves (Strength/Dexterity/Constitution/Intelligence/Wisdom/Charisma Save) and before them Withstand/Reflexes/Fortitude/Composure/Resolve/Poise — all superseded by the seven above.*
 
 ---
 
@@ -32,11 +32,10 @@ Two guardrails govern every feat in this document. A candidate feat that fails t
 **1. Feats rarely sell height — and never on offense.** KD20's advancement runs in four separate lanes (see Core Rules — *Where Bonuses Come From*): **height** (a higher permanent ceiling) comes *chiefly* from raising a Statistic; **breadth** comes from feats; **focus** comes from spending Action Dice; **consistency** comes from the floor pattern. Feats live in the *breadth* lane by default. If a player wants a flat, permanent *offensive* increase — a bigger attack, a bigger number pushing against DCs — the answer is "raise your stat," never "buy a feat." **Offensive height is an absolute no:** a feat that simply makes your rolls-against-a-target bigger is the DC/margin treadmill the whole system is built to avoid, and it is forbidden with no exceptions, **even as a buy-once feat** (buying a bigger offensive number once is still buying the treadmill).
 
 > **The restraint is modesty, not prohibition — and it bends only for defense.** A feat *may* buy permanent, flat height on a **defense**, and a small, named set of them does. These are deliberate, sanctioned, and bounded — *rare by design*, not loopholes. The reasons the offensive case lacks: (a) defensive height never drives the margin/DC treadmill (you get harder to hurt; you don't get a bigger number pushing *against* DCs); and (b) every such feat is **bounded and costed above a cluster feat**. The sanctioned defensive-height feats, all below:
-> - **Save height** — the **Hardened Save** feat (bounded by the gateway profile; Major only on a gateway-Solid Save).
-> - **AC height** — **Armour Training** / **Unarmored Defense** (buy-once/capped, gated on a fiction requirement — armour worn, or armour absent — plus the **~20 AC soft cap**).
-> - **HP height** — the **HP feats** (one per stat, buy-once each, gated at **stat 16+**; the 16+ gate ties durability to stat growth, which is itself catalyst-gated, so HP earns in slowly).
+> - **AC height** — **Armour Training** / **Unarmored Defense** (buy-once/capped, gated on a fiction requirement — armour worn, or armour absent — plus the **~20 AC soft cap**). AC is a static target the attacker rolls against, not a roll bonus.
+> - **HP height** — the **HP feats** (one per stat, buy-once each, gated at **stat 16+**; the 16+ gate ties durability to stat growth, which is itself catalyst-gated, so HP earns in slowly). HP is a damage buffer, not a roll bonus.
 >
-> That list is the *whole* of it. The temperament is restraint: an exception must be **defensive, bounded, costed above a cluster feat, and named here** before it exists. **Offense is always breadth** (a new trigger/option), never a bigger number — that line does not bend.
+> That list is the *whole* of it, and note what is **no longer on it: Save height.** As of v0.45 Saves are trained by a **Specialization Die** (the **Trained Save** feat), not a flat bonus — so a Save feat is *breadth* (a conditional die that steps d6→d12 like any other), never height. AC and HP remain because neither is a roll bonus: AC is a static number the attacker rolls against, HP a damage pool. The one old roll-based height exception (Hardened Save) is gone, and **"feats never sell height on a roll" is now absolute, offense and defense alike.**
 
 **2. A legitimate cluster feat adds one of four things — never just a bigger bonus:**
 - **A new trigger** — a circumstance where you're now exceptional that you weren't before (*Weapon Master*: your rapier attacks now get a die; *Ambush*: attacking from concealment now gets a die).
@@ -82,30 +81,21 @@ These, like the Master Feat, are available to **any character regardless of gate
 
 ### Defensive Feats (universal)
 
-> **Hardened Save** — *universal; taken per-Statistic and repeated to climb; a Save may be bought up one ladder step at a time* · **scaled cost (below)** 
-> **Trigger:** passive, always on — it raises the chosen Save's standing bonus. 
-> **Effect:** raise **one** Save by **one ladder step** from its current value: **−3 → 0**, **0 → +1** (Minor), **+1 → +3** (Solid), **+3 → +5** (Major). The new value is permanent and flat — it is added to your `1d20 + stat + gateway profile` Save, exactly like the gateway profile step itself. This is the *trained spike on top of the gateway baseline* the Core Rules describe.
+> **Trained Save** — *universal; taken once per named Save; repeatable only across different Saves, never twice on the same one* · **20** XP 
+> **Trigger:** you make the named Save (on its own trigger — a shove for Stand Firm, a blast for Evade, a fear effect for Be Brave, and so on). 
+> **Effect:** add a **Specialization Die** to that Save. The die is a d6 that steps **d6 → d8 → d10 → d12** by convergence and the Master Feat, exactly like any other Specialization Die — so a Trained Save is *breadth* (a conditional die), never flat height. Your Save becomes `1d20 + stat + gateway value + a Specialization Die` on its trigger.
 >
-> **The gate (from Core Rules):** **Major (+5) is reachable only on a Save your gateway set to Solid (+3).** You may lift a gateway hindrance *up toward neutral* (−3 → 0) and push a gateway strength to exceptional, but you can never spike your mandatory −3 soft spot into a Major — every calling keeps a real weakness. A step is bought from the Save's *current* value, so climbing from 0 to +3 is two purchases (0→+1, then +1→+3).
+> **Training your −3 is a character arc, not a free patch.** You may buy a Trained Save on a Save your gateway set to −3 — but because it is a conditional die and not a flat bonus, it *works around* the weakness rather than erasing it, and (per Pillar 1) the GM gates it behind a fiction that earns it: a hard-won exposure, a mentor, a vow, a ritual. Sim-vetted: a −3 Save trained to `−3 + d6` patches the hole about as well as the old flat −3→0 step (a touch better on average) **without** letting the trained weak-Save catch an untrained specialist's +3 — a ~12-point gap holds at every DC tier, so a trained Warrior's Clear Mind still reads as *worked-at*, never as *equal to an Adept's*.
 >
-> **Scaled cost** — cheaper to shore up a weakness, dearer to reach exceptional:
->
-> | Step | From → To | Cost |
-> |---|---|---|
-> | Patch a hindrance | **−3 → 0** | **20** XP |
-> | Train a neutral Save | **0 → +1** (Minor) | **20** XP |
-> | Spike toward strong | **+1 → +3** (Solid) | **30** XP |
-> | Reach exceptional | **+3 → +5** (Major) | **40** XP *(gateway-Solid Save only)* |
->
-> *(This is the one feat that sells flat, permanent height — the sanctioned defensive exception, see Design Principles. It is costed above a cluster feat for exactly that reason, and the scaled price nudges players toward patching their gateway's −3 rather than min-maxing an already-strong Save. A feat named "requires a Strength Save feat" (Steel Discipline, Iron Resilience, Bulwark, Unbreakable) is satisfied by owning any Hardened Save on that Statistic. Where a gateway feat grants a **Specialization Die on a Save** — e.g. Steel Discipline, Iron Aegis — that die is a conditional rider on a feat that does more; it is distinct from this flat, always-on height, and the two can both apply.)*
+> *(This replaces the retired **Hardened Save** flat-height ladder. A prerequisite "requires a Trained Save (X)" is met by owning Trained Save on that Save, or any gateway feat that grants a Spec Die on it — e.g. Steel Discipline grants a die on **Stand Firm**, Iron Aegis on allies' Saves. A later **Steadfast** feat may add a reliability option — floor the Trained die's roll at 4, as the gateway boost-floors do — but it is deferred until the base Trained Save has table time.)*
 
 #### AC Feats — "Hard to Hit," by Two Fictions
 
-AC is deliberately **not** in the gateway Save profile (see Core Rules → *Defenses*): being hard to hit is a *characterful, invested* thing, and callings become hard to hit by different fictions. These are the feats that do it — the **second sanctioned place a feat buys flat defensive height**, held in band by the same logic as Hardened Save (buy-once/capped, gated by a fiction requirement) and by the **~20 AC soft cap** (Core Rules). The two flavours are **mutually exclusive by their requirements** — one needs armour, the other needs its absence — so they never stack.
+AC is deliberately **not** in the gateway Save profile (see Core Rules → *Defenses*): being hard to hit is a *characterful, invested* thing, and callings become hard to hit by different fictions. These are the feats that do it — a sanctioned place a feat buys flat **AC** (which is not a roll bonus — it is the static target the attacker rolls against — so it sits outside the "feats never sell height on a roll" rule), held in band by buy-once/capped limits, a fiction requirement, and the **~20 AC soft cap** (Core Rules). The two flavours are **mutually exclusive by their requirements** — one needs armour, the other needs its absence — so they never stack.
 
 > **Armour Training** — *universal (drawn by armour-wearing gateways — Warrior, Guardian, and future heavies); requires armour heavier than light actually worn; may be taken up to twice* · **30** XP (second purchase **40** XP) 
 > **Trigger:** passive, always on while you wear armour heavier than *light*. 
-> **Effect:** you add **+1 AC** from trained use of your worn armour (the drill that makes steel do its full work). A **second purchase** adds another **+1** (max **+2** total). The bonus applies only while the armour is worn; strip it off and the trained bump goes with it. *(The plate-knight route: the AC comes from the gear, the feat is the mastery of it. Capped at +2 and gated on wearing real armour, so it can't spiral the static band — the ~20 soft cap is the ceiling. This is flat defensive height, the AC sibling of Hardened Save, and priced the same way.)*
+> **Effect:** you add **+1 AC** from trained use of your worn armour (the drill that makes steel do its full work). A **second purchase** adds another **+1** (max **+2** total). The bonus applies only while the armour is worn; strip it off and the trained bump goes with it. *(The plate-knight route: the AC comes from the gear, the feat is the mastery of it. Capped at +2 and gated on wearing real armour, so it can't spiral the static band — the ~20 soft cap is the ceiling. This is flat AC — a static defensive number, not a roll bonus — and priced above a cluster feat.)*
 
 > **Unarmored Defense** — *gateway-themed (the gateway names the stat — Monk, Rogue/Swashbuckler, Barbarian, and future light fighters); requires **light or no armour***; buy-once* · **30** XP 
 > **Trigger:** passive, always on **while you wear light or no armour** (a shield is fine). 
@@ -118,7 +108,7 @@ AC is deliberately **not** in the gateway Save profile (see Core Rules → *Defe
 
 #### HP Feats — Folding a Second Stat Into Your Buffer
 
-HP is `10 + con + wis + gateway bonus` (Core Rules → *Defenses*) — **con and wis** are the two stats that natively absorb punishment. An **HP feat** lets a character fold **one additional stat's bonus into their HP** — the fiction being that *this* part of you, too, is now part of what keeps you in the fight. These are the **third sanctioned place a feat buys flat defensive height** (see Design Principles), bounded the same way the others are: **one feat per stat, each buy-once, each gated at stat 16+.**
+HP is `10 + con + wis + gateway bonus` (Core Rules → *Defenses*) — **con and wis** are the two stats that natively absorb punishment. An **HP feat** lets a character fold **one additional stat's bonus into their HP** — the fiction being that *this* part of you, too, is now part of what keeps you in the fight. These buy flat **HP** — a damage buffer, not a roll bonus, so they sit outside the "feats never sell height on a roll" rule (see Design Principles) — bounded the same way the AC feats are: **one feat per stat, each buy-once, each gated at stat 16+.**
 
 **The shape (shared by all HP feats):**
 - **The bonus is *living*** — it adds the chosen stat's *current* bonus to HP and tracks it. Raise the stat later and your HP follows; the feat never goes stale.
@@ -165,7 +155,7 @@ HP is `10 + con + wis + gateway bonus` (Core Rules → *Defenses*) — **con and
 > **Warrior (gateway feat)** — *Transformative Moment: a life genuinely introduced to the calling of arms* · **30** XP 
 > **Benefit (always on):** You are **never unarmed** — your body itself is a weapon (unarmed strikes count as a weapon you are trained with, damage d4, and you may take weapon feats for it). In addition, **once per turn, when you would spend an Action Die to boost a melee attack roll, treat that die as if you rolled at least a 4** (your trained instinct wrings value from every push). *(This replaces MYD20's "extended crit range," which doesn't exist in KD20 — the margin ladder is fixed. The reframed benefit rewards the Warrior's signature act, pressing a melee attack, without touching the static ladder.)* 
 > **Gateway HP bonus:** +6 (hardy). 
-> **Save profile:** Strength Save +3, Constitution Save +3, Dexterity Save +1, Intelligence Save 0, Wisdom Save 0, **Charisma Save −3** (strong and hardy in body; shakeable of will — fear and domination find the crack). *(AC is separate — a Warrior wanting to be hard to hit buys an AC cluster feat.)*
+> **Save profile:** **Be Brave +3, Endure +3, Stand Firm +1, Clear Mind −3**; Evade / See Through / Iron Will at 0 (brave and hardy, but a simple soldier's mind easily muddled — confusion and mind-tricks find the crack). *(AC is separate — a Warrior wanting to be hard to hit buys an AC cluster feat.)*
 
 **Opens the following cluster feats:**
 
@@ -177,9 +167,9 @@ HP is `10 + con + wis + gateway bonus` (Core Rules → *Defenses*) — **con and
 > **Trigger:** a **Decisive** or **Supreme** melee attack. 
 > **Effect:** the hit's **Follow-Up** may impose a State that flows from the blow — your choice of **Prone** (knocked down), **Disarmed**, or a **Modifier-lever −3 "staggered"** (Solid hindrance on the target's next roll). On a Supreme, the Follow-Up comes *in addition* to the Precision Die, per the standard rewards. *(Porting note: "win by a significant margin → condition" is exactly the Decisive/Supreme Follow-Up already in core; this feat simply widens the menu of States a Warrior can choose.)*
 
-> **Steel Discipline** — *Warrior; requires a Strength Save feat* · **20** XP 
-> **Trigger:** you are subjected to a physical effect you resist with your **Strength Save**. 
-> **Effect:** add a **Specialization Die** to the Strength Save. On a **Decisive** resist, you may immediately make a **free contest** (a Follow-Up) against the source of the effect. *(Porting note: "advantage on the physical resist" → the d6; "free contest on success" tightened to fire on a *Decisive* resist, so the counter is earned, not automatic.)*
+> **Steel Discipline** — *Warrior; requires a Trained Save (Stand Firm) — or grants one* · **20** XP 
+> **Trigger:** you are subjected to a physical effect you resist with your **Stand Firm** Save. 
+> **Effect:** add a **Specialization Die** to the Stand Firm Save (this feat itself counts as training Stand Firm). On a **Decisive** resist, you may immediately make a **free contest** (a Follow-Up) against the source of the effect. *(Porting note: "advantage on the physical resist" → the d6; "free contest on success" tightened to fire on a *Decisive* resist, so the counter is earned, not automatic.)*
 
 > **Battle Awareness** — *Warrior* · **20** XP 
 > **Trigger:** the start of combat, and Perception rolls made during combat. 
@@ -189,7 +179,7 @@ HP is `10 + con + wis + gateway bonus` (Core Rules → *Defenses*) — **con and
 > **Trigger:** you drop an enemy to 0 HP with a melee attack. 
 > **Effect:** take a **free Follow-Up attack** against another enemy within your Zone of Control. This attack cannot itself trigger Cleave. *(Porting note: ports almost verbatim — "drop an enemy → free attack" is a clean Follow-Up. Reach expressed as Zone of Control.)*
 
-> **Iron Resilience** — *Warrior · CON 13; requires a Strength Save feat* · **20** XP 
+> **Iron Resilience** — *Warrior · CON 13; requires a Trained Save (Stand Firm) or Steel Discipline* · **20** XP 
 > **Trigger (active — costs 1 Action Die):** the moment you would be reduced to **0 HP (defeated)**. 
 > **Effect:** spend **1 Action Die** to instead remain standing at **1 HP** with one action left **before defeat**. Additionally (passive): physical **States** afflicting you end **one step / one turn faster** than they otherwise would. *(Porting note: MYD20's "once per scene" limiter → an Action-Die cost, per the standing ruling — the pool is the limiter. Fires* before *the 0-HP Defeat Options, the same as the Guardian's Unbreakable — the two are parallel defeat-defiance feats. The "recover a step faster" passive is retained, expressed against KD20's State end-conditions.)*
 
@@ -213,7 +203,7 @@ What the exemplar establishes, to be applied to every gateway that follows:
 - **"Once per scene/session" active powers → cost 1 Action Die** (the pool is the limiter).
 - **"Taken multiple times" (per weapon/etc.) → retained** as the parameterized-feat pattern.
 - **Pure GM-narration feats (Veteran's Eye) → port verbatim**, no mechanics to translate.
-- **Save references → stat-name Saves** (v0.36): a "resist feat" names its stat (a "Strength Save feat"), a resisted effect names the Save (your "Strength Save").
+- **Save references → named Saves** (v0.45): a "resist feat" is a **Trained Save (X)** (e.g. "a Trained Save (Stand Firm)"); a resisted effect names the Save by its act ("your Stand Firm Save"). *(Superseded the v0.36 stat-name form — Strength Save → Stand Firm, etc.)*
 
 ---
 
@@ -224,7 +214,7 @@ What the exemplar establishes, to be applied to every gateway that follows:
 > **Scout (gateway feat)** — *Transformative Moment: a life spent reading the land and living unseen* · **30** XP 
 > **Benefit (always on):** You may **attempt Stealth even while observed**, so long as there is *any* shadow, cover, or distraction to work with — a permission others don't have (see the Two Levers: this is a Permission-lever benefit). In addition, once per turn, when you spend an Action Die to boost a **Stealth or Perception roll** (see *Capability Roll-Types* — Stealth = dex, Perception = wis), treat that die as if you rolled at least a **4**. *(Gateway-benefit pattern: a signature Permission quirk + the boost-floor on the calling's signature act. The MYD20 "advantage on outdoor Perception" is folded into the boost-floor rather than a standing advantage, since KD20 has no advantage mechanic.)* 
 > **Gateway HP bonus:** +4 (mid — Scouts avoid trouble rather than absorb it). 
-> **Save profile:** Dexterity Save +3, Wisdom Save +3, Strength Save +1, Constitution Save 0, Intelligence Save 0, **Charisma Save −3** (nimble and keen-eyed; awkward under social pressure).
+> **Save profile:** **Evade +3, See Through +3, Stand Firm +1, Iron Will −3**; Endure / Clear Mind / Be Brave at 0 (nimble and keen-eyed, but a loner whose will bends under a strong voice).
 
 **Opens the following cluster feats:**
 
@@ -282,7 +272,7 @@ Magic in KD20 comes in two very different forms, and the Adept shows the first:
 > **Adept (gateway feat)** — *Transformative Moment: a mind genuinely opened to the working of magic — an apprenticeship, a revelation, a bargain* · **30** XP 
 > **Benefit (always on):** You can **work magic at all** — the base permission that spellcasting requires; without an arcane gateway a character cannot take spell-feats (they may still attempt found *rituals*, which are treasure, not feats). **The Adept's casting stat is Intelligence** — its Spellcasting roll-type is `1d20 + int` (a studied caller; see *Capability Roll-Types* — Spellcasting is gateway-determined, and the Adept learns magic by study). In addition, once per turn, when you spend an Action Die to boost a **Spellcasting roll**, treat that die as if you rolled at least a **4**. *(Gateway-benefit pattern: a signature permission — access to spell-feats — plus the boost-floor on the calling's signature act, casting.)* 
 > **Gateway HP bonus:** +2 (fragile — Adepts win by not being hit, not by enduring blows). 
-> **Save profile:** Intelligence Save +3, Wisdom Save +3, Charisma Save +1, Strength Save 0, Dexterity Save 0, **Constitution Save −3** (a fortified, disciplined mind and clear perception; a frail body).
+> **Save profile:** **Clear Mind +3, See Through +3, Iron Will +1, Endure −3**; Stand Firm / Evade / Be Brave at 0 (a disciplined mind and clear sight; a frail body).
 
 ### Spells and Trappings
 
@@ -309,7 +299,7 @@ The rider fires only as the Decisive/Supreme **Follow-Up** — the same earned r
 
 > **Blast** — *Adept · INT 14; requires Bolt · choose a trapping at purchase; may be retaken with a different trapping* · **20** XP 
 > **Trigger:** you cast it at an area (a burst ~3 units across, or a cone) within range. 
-> **Effect:** every actor in the area makes a **Dexterity Save** (1d20 + dex + their gateway profile vs. your cast total). On a failure: **d6 + int** damage. On your **Decisive/Supreme** cast, those who failed also suffer the trapping's rider State. *(Area magic resolves as your cast vs. their Dexterity Save — a contest, per core. Lower per-target damage than Bolt because it hits many; the Precision Die does not apply to area spells — spreading force trades the telling single blow for breadth.)*
+> **Effect:** every actor in the area makes an **Evade** Save (1d20 + dex + their gateway value vs. your cast total). On a failure: **d6 + int** damage. On your **Decisive/Supreme** cast, those who failed also suffer the trapping's rider State. *(Area magic resolves as your cast vs. their Evade Save — a contest, per core. Lower per-target damage than Bolt because it hits many; the Precision Die does not apply to area spells — spreading force trades the telling single blow for breadth.)*
 
 > **Ward** — *Adept · INT 13* · **20** XP 
 > **Trigger (active — costs 1 Action Die):** as a reaction to an incoming attack or harmful effect against you or an ally in reach. 
@@ -328,7 +318,7 @@ The first magic gateway, and it validated that **magic needs almost no new machi
 - **Trappings = the chosen-feat-sets-fiction rule, applied to magic.** Mechanical shape (Bolt/Blast/Ward) is the feat; element/form is player-authored fiction, fixed at purchase. Infinite spell variety from a near-zero content build — the deferred "author 50 spells" problem dissolves.
 - **Trappings touch mechanics only through the Two-Lever States menu** (a Decisive rider), so they matter without trapping-creep — the GM gates any effect beyond the feat's shape as an ordinary fictional bid.
 - **Re-buying a spell with a new trapping is breadth, not a tier** — frost Bolt and fire Bolt are different options with different riders, exactly like two Weapon Masters. Sidesteps the no-tiers rule cleanly.
-- **Area magic = your cast vs. each target's Dexterity Save** (a contest), and **the Precision Die doesn't apply to area spells** — breadth trades the telling single blow. A precedent for all future area effects.
+- **Area magic = your cast vs. each target's Evade Save** (a contest), and **the Precision Die doesn't apply to area spells** — breadth trades the telling single blow. A precedent for all future area effects.
 - **Rituals stay out** — the Adept can be built and played on spell-feats alone; ritual magic remains treasure, buildable later with no dependency on this.
 
 ---
@@ -341,9 +331,9 @@ The first magic gateway, and it validated that **magic needs almost no new machi
 *You put yourself between danger and the people who need protecting. You hold the line when others break. You are the reason the party survives.*
 
 > **Guardian (gateway feat)** — *Transformative Moment: a moment that made protecting others your purpose* · **30** XP 
-> **Benefit (always on):** **Interpose** — once per round, when an ally within your reach is hit by an attack, you may **react** (spend **1 Action Die**) to take the hit in their place. You **brace** against the blow: **reduce the damage you take by that Action Die's roll + your Constitution bonus** (the Follow-Up, if any, still lands on you). You may pour in **additional Action Dice to brace harder** — each adds its own d6 to the reduction — but **the Constitution bonus applies once**, however many dice you spend (so two dice = `2d6 + con`, not `2d6 + con twice`). In addition, once per turn, when you spend an Action Die to boost a **Strength Save** roll, treat that die as if you rolled at least a **4**. *(Gateway-benefit pattern: a signature act — interposing — plus the boost-floor on the calling's signature roll, enduring physical force. The interpose is a reaction, reusing the reaction economy; MYD20's "advantage on physical resist" is folded into the boost-floor. The brace routes the Guardian's survivability through the stat they actually invest in — **con**, endurance — so the act of tanking shows the tank's toughness, rather than dumping raw damage on their weak Dexterity Save. The die you already spent to Interpose now does work on the blow; con-once keeps a deep pool from making the brace unexploitable.)* 
+> **Benefit (always on):** **Interpose** — once per round, when an ally within your reach is hit by an attack, you may **react** (spend **1 Action Die**) to take the hit in their place. You **brace** against the blow: **reduce the damage you take by that Action Die's roll + your Constitution bonus** (the Follow-Up, if any, still lands on you). You may pour in **additional Action Dice to brace harder** — each adds its own d6 to the reduction — but **the Constitution bonus applies once**, however many dice you spend (so two dice = `2d6 + con`, not `2d6 + con twice`). In addition, once per turn, when you spend an Action Die to boost a **Stand Firm** Save roll, treat that die as if you rolled at least a **4**. *(Gateway-benefit pattern: a signature act — interposing — plus the boost-floor on the calling's signature roll, holding against physical force. The interpose is a reaction, reusing the reaction economy; MYD20's "advantage on physical resist" is folded into the boost-floor. The brace routes the Guardian's survivability through the stat they actually invest in — **con**, endurance — so the act of tanking shows the tank's toughness, rather than dumping raw damage on their weak Evade Save. The die you already spent to Interpose now does work on the blow; con-once keeps a deep pool from making the brace unexploitable.)* 
 > **Gateway HP bonus:** +6 (hardy — Guardians are built to absorb what's meant for others). 
-> **Save profile:** Strength Save +3, Constitution Save +3, Charisma Save +1, Intelligence Save 0, Wisdom Save 0, **Dexterity Save −3** (an immovable bulwark — resolute of will, but cannot dodge). *(AC is separate — a Guardian's armour training would be an AC cluster feat.)*
+> **Save profile:** **Stand Firm +3, Endure +3, Iron Will +1, Evade −3**; Clear Mind / See Through / Be Brave at 0 (an immovable bulwark — resolute of will, but cannot dodge). *(AC is separate — a Guardian's armour training would be an AC cluster feat.)*
 
 **Opens the following cluster feats:**
 
@@ -353,21 +343,21 @@ The first magic gateway, and it validated that **magic needs almost no new machi
 
 > **Taunt** — *Guardian* · **20** XP 
 > **Trigger (active — costs 1 Action Die):** an enemy that can see and hear you. 
-> **Effect:** make a **contest** — your Presence/Persuasion vs. the target's **Charisma Save**. On a win, the enemy must direct its **next action at you** rather than your allies; on a **Decisive** win, it cannot ignore you for a second round. *(Porting note: MYD20's "once per scene" → an Action-Die cost; "Discipline save" → a Charisma Save contest — the will-vs-will clash, KD20's resistance idiom; crit → Decisive.)*
+> **Effect:** make a **contest** — your Presence/Persuasion vs. the target's **Be Brave** Save (you goad its courage and pride). On a win, the enemy must direct its **next action at you** rather than your allies; on a **Decisive** win, it cannot ignore you for a second round. *(Porting note: MYD20's "once per scene" → an Action-Die cost; the resist is **Be Brave** — a taunt works on the foe's nerve and pride, a provoked *feeling* that pulls it toward you, not a domination of its will; crit → Decisive. A GM may instead call for Iron Will if the taunt reads as outright compulsion.)*
 
-> **Bulwark** — *Guardian · CON 13; requires a Strength Save feat* · **20** XP 
+> **Bulwark** — *Guardian · CON 13; requires a Trained Save (Stand Firm) or Steel Discipline* · **20** XP 
 > **Trigger:** an enemy tries to push, trip, knock down, or reposition you (a Universal Maneuver against you). 
 > **Effect (Permission + Modifier):** you **cannot be moved against your will** by physical force while conscious; forced-movement maneuvers against you suffer **−5** (a Major hindrance). *(Porting note: ports cleanly; "significant disadvantage" → Major −5; the immovability is a Permission denial of the maneuver.)*
 
 > **Guardian's Reach** — *Guardian; requires a Perception feat or Scout/Warrior cross-training* · **20** XP 
 > **Trigger:** interposing (your gateway benefit), and warning an ally of danger. 
-> **Effect:** you may **interpose for allies within a few units**, not just adjacent ones. Additionally (active — costs **1 Action Die**): call out a warning that grants one ally a **free Dexterity Save** against an effect they'd otherwise have no chance to avoid. *(Porting note: extends the gateway reaction's range; "once per scene warning" → Action-Die cost.)*
+> **Effect:** you may **interpose for allies within a few units**, not just adjacent ones. Additionally (active — costs **1 Action Die**): call out a warning that grants one ally a **free Evade** Save against an effect they'd otherwise have no chance to avoid. *(Porting note: extends the gateway reaction's range; "once per scene warning" → Action-Die cost.)*
 
 > **Retribution** — *Guardian; requires Shield Wall or a Warrior weapon feat* · **20** XP 
 > **Trigger:** you take a hit while interposing for an ally (your gateway benefit). 
 > **Effect:** your **next melee attack against that attacker** gains a **Specialization Die** — the fury of the protector. *(Porting note: "significant advantage" → the Specialization Die on the attack. Passes the four-point test: a new conditional trigger.)*
 
-> **Unbreakable** — *Guardian · CON 14; requires Bulwark and a Strength Save feat* · **20** XP 
+> **Unbreakable** — *Guardian · CON 14; requires Bulwark (which already carries the Trained Save gate)* · **20** XP 
 > **Trigger (active — costs 1 Action Die):** the moment you would be reduced to 0 HP (defeated). 
 > **Effect:** spend **1 Action Die** to instead drop to **1 HP** and remain standing, with one action left before defeat. *(Porting note: MYD20's "once per session, when killed outright" → an Action-Die cost, per the standing ruling — the pool is the limiter. This is the Guardian's defeat-defiance, parallel to the Warrior's Iron Resilience; both fire* before *the 0-HP Defeat Options. Note it now interacts cleanly with the Defeat system: it's the "don't reach defeat yet" option.)*
 
@@ -384,7 +374,7 @@ The first magic gateway, and it validated that **magic needs almost no new machi
 > **Face (gateway feat)** — *Transformative Moment: a life that taught you to read and move people* · **30** XP 
 > **Benefit (always on):** you always **read the emotional state and immediate wants** of anyone you speak with — not their secrets, but their mood and motive right now (a GM-narration benefit). In addition, once per turn, when you spend an Action Die to boost a **social roll** (Persuasion, Presence, or Deception — all Charisma; see *Capability Roll-Types*), treat that die as if you rolled at least a **4**. *(Gateway-benefit pattern: a signature read-people quirk + the boost-floor on the calling's signature act, social rolls.)* 
 > **Gateway HP bonus:** +2 (fragile — the Face wins in the drawing room, not the melee). 
-> **Save profile:** Charisma Save +3, Intelligence Save +3, Wisdom Save +1, Strength Save 0, Dexterity Save 0, **Constitution Save −3** (iron-willed and sharp-minded; no fighter's constitution).
+> **Save profile:** **Iron Will +3, Be Brave +3, See Through +1, Endure −3**; Stand Firm / Evade / Clear Mind at 0 (iron-willed, unshakeable, and perceptive; no fighter's constitution).
 >
 > *Face is the generic social-operator gateway. Specific social identities — **Merchant, Noble, Con Artist, Diplomat** — are flavours of it: a campaign may stamp one on via the optional cultural/profession layer (a curated menu of these feats plus a signature or two), the same way "Warrior of the Polar Bear Clan" flavours Warrior. The trapping (honest charm vs. silver-tongued deception vs. commercial savvy) is the player's chosen fiction per the "chosen feat sets the fiction" rule.*
 
@@ -408,7 +398,7 @@ The first magic gateway, and it validated that **magic needs almost no new machi
 
 > **Rattled** — *Face · CHA 13; requires an Insight feat* · **20** XP 
 > **Trigger (active — your Action):** a target who can hear and understand you. 
-> **Effect:** make a **contest** — your Persuasion/Presence vs. the target's **Charisma Save** (its composure and will). On a win, the target suffers **−3** on its next action (rattled); on a **Decisive** win, **−5** and it cannot simply ignore you. *(Porting note: "disadvantage / serious disadvantage" → Modifier-Ladder −3 / −5; "Discipline save" → a Charisma Save contest — getting under someone's skin is a will-vs-will clash; crit → Decisive. Social combat, resolved on the same contest + ladder machinery as a shove.)*
+> **Effect:** make a **contest** — your Persuasion/Presence vs. the target's **Be Brave** Save (its composure under needling). On a win, the target suffers **−3** on its next action (rattled); on a **Decisive** win, **−5** and it cannot simply ignore you. *(Porting note: "disadvantage / serious disadvantage" → Modifier-Ladder −3 / −5; the resist is **Be Brave** — rattling someone cracks their composure, a provoked feeling, not a seizure of their will; crit → Decisive. Social combat, resolved on the same contest + ladder machinery as a shove.)*
 
 > **Crowd Control** — *Face; requires Rattled and a Presence feat* · **20** XP 
 > **Trigger:** addressing a group rather than an individual. 
@@ -424,7 +414,7 @@ The first magic gateway, and it validated that **magic needs almost no new machi
 
 Two more gateways, confirming the idioms hold across defensive and social play:
 - **Guardian proves the reaction economy carries a whole gateway.** Interpose, Guardian's Reach warnings, and Unbreakable all spend Action Dice as reactions — the Guardian is the party's answer to KD20's lethality, mitigating it through the pool (mutual support, as intended). Its defeat-defiance (Unbreakable) sits cleanly in front of the Defeat Options, parallel to the Warrior's Iron Resilience.
-- **Face proves social conflict runs on the core contest + Modifier Ladder** — Rattled and Taunt are "social attacks" resolved exactly like a shove (a contest against the target's **Charisma Save**, with −3/−5 riders and a Decisive upgrade). No separate social subsystem needed; the unified engine reaches the social pillar. *(The social Saves are now the will/mind Saves by name: Taunt and Rattled contest the target's **Charisma Save** — their will to not be moved.)*
+- **Face proves social conflict runs on the core contest + Modifier Ladder** — Rattled and Taunt are "social attacks" resolved exactly like a shove (a contest against a Charisma-based Save, with −3/−5 riders and a Decisive upgrade). No separate social subsystem needed; the unified engine reaches the social pillar. *(With the v0.45 Saves, both contest the target's **Be Brave** Save — composure and nerve — rather than Iron Will; a GM may reroute to Iron Will when the effect is outright compulsion. The fear/control split is exactly what the two Charisma Saves exist to express.)*
 - **Face as a generic gateway + specific identities as cultural flavours** is the gateway-is-the-profession model working: one social calling, with Merchant/Noble/Con Artist as content-layer trappings rather than separate gateways.
 - **"Reroll" → Specialization Die** confirmed (Silver Tongue) — KD20 never rerolls; it adds the conditional d6.
 - **Group/area social effects drop the single-target intensity** (Crowd Control), mirroring the Blast-vs-Bolt area-effect precedent: breadth trades the telling single blow.
@@ -524,4 +514,4 @@ The first feat layer gated by something *other than* a one-time purchase, and it
 
 ---
 
-*KD20 Feats — working draft. Gateways complete: **Warrior** (combat, + Adrenaline Rush), **Scout** (exploration/permission), **Adept** (magic — spells-as-feats + trappings), **Guardian** (defensive/reaction economy), **Face** (social — generic social-operator, with Merchant/Noble/Con Artist as cultural flavours). **Devotion feats** (v0.40) — the granted powers of the faithful: a cross-cutting feat layer gated by the **Vow** (a standing, revocable prerequisite), the **Mark** (GM-bestowed, rare), and the **Breach Ladder** (lapse → dormant; betrayal → lost); worked god **Kael** with **Smite**. Save vocabulary = stat-name Saves (v0.36). **Hardened Save** (the universal save-raising feat, scaled cost, the sanctioned defensive-height exception) added v0.37. **HP feats** (v0.42) — fold a 4th stat's living bonus into HP, one per stat, buy-once, stat 16+, 30 XP: Dogged/str, Rolls With It/dex, Unflappable/int, NOT IN THE FACE!/cha (con & wis already in base HP). The "feats never sell height" principle softened to **"rarely sell height, and never on offense"** (v0.42) — defensive height (Saves / AC / HP) is the sanctioned, bounded exception; offensive height stays an absolute no. Feat wording aligned to the **Capability Roll-Types** vocabulary v0.38. **AC feats authored v0.39** — Armour Training (+1/+2, armour-gated) and Unarmored Defense (10+dex+themed stat, light/no-armour-gated, gateway names the stat: Monk wis / Rogue-Swashbuckler cha / Barbarian con). Next gateways to build: **Monk, Rogue, Swashbuckler, Barbarian** (the homes of Unarmored Defense). Deferred: the active-feats architecture; the Ritual framework; divine healing (waits on Recovery/Conditions). Companion to Core Rules v0.41.*
+*KD20 Feats — v0.45 — SAVES-AS-COMPONENT: the seven named Saves (**Stand Firm / Evade / Endure / Clear Mind / See Through / Be Brave / Iron Will**) replace the six stat-named Saves; all five gateway profiles re-keyed; **Hardened Save retired → Trained Save** (a 20-XP Specialization-Die feat — Saves no longer sell flat height, so **"feats never sell height on a roll" is now absolute**, with AC and HP kept as non-roll-bonus exceptions). Training your gateway's −3 is a fiction-gated character arc (sim: −3+d6 patches without catching an untrained +3). Deferred: a **Steadfast** feat (floor the Trained die at 4). Spell/social Save references re-keyed (Blast → Evade; Taunt/Rattled → Be Brave). Working draft. Gateways complete: **Warrior** (combat, + Adrenaline Rush), **Scout** (exploration/permission), **Adept** (magic — spells-as-feats + trappings), **Guardian** (defensive/reaction economy), **Face** (social — generic social-operator, with Merchant/Noble/Con Artist as cultural flavours). **Devotion feats** (v0.40) — the granted powers of the faithful: a cross-cutting feat layer gated by the **Vow** (a standing, revocable prerequisite), the **Mark** (GM-bestowed, rare), and the **Breach Ladder** (lapse → dormant; betrayal → lost); worked god **Kael** with **Smite**. Save vocabulary = stat-name Saves (v0.36). **Hardened Save** (the universal save-raising feat, scaled cost, the sanctioned defensive-height exception) added v0.37. **HP feats** (v0.42) — fold a 4th stat's living bonus into HP, one per stat, buy-once, stat 16+, 30 XP: Dogged/str, Rolls With It/dex, Unflappable/int, NOT IN THE FACE!/cha (con & wis already in base HP). The "feats never sell height" principle softened to **"rarely sell height, and never on offense"** (v0.42) — defensive height (Saves / AC / HP) is the sanctioned, bounded exception; offensive height stays an absolute no. Feat wording aligned to the **Capability Roll-Types** vocabulary v0.38. **AC feats authored v0.39** — Armour Training (+1/+2, armour-gated) and Unarmored Defense (10+dex+themed stat, light/no-armour-gated, gateway names the stat: Monk wis / Rogue-Swashbuckler cha / Barbarian con). Next gateways to build: **Monk, Rogue, Swashbuckler, Barbarian** (the homes of Unarmored Defense). Deferred: the active-feats architecture; the Ritual framework; divine healing (waits on Recovery/Conditions). Companion to Core Rules v0.41.*
