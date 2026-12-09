@@ -1,0 +1,43 @@
+{{!--
+  KD20 unchecked active-feat card — core rules v0.47 (Adrenaline Rush, Ward).
+  No d20, no margin, no tier. A heal has already been applied to the user's
+  own HP; any State or Modifier is announced for the GM to apply.
+--}}
+<div class="kd20-card kd20-effect-card">
+
+  <header class="kd20-card-header">
+    <span class="kd20-card-label">{{label}}</span>
+  </header>
+
+  {{#if cost}}<p class="kd20-card-spent">{{cost}}</p>{{/if}}
+
+  <table class="kd20-breakdown">
+    <tbody>
+      {{#each lines as |line|}}
+      {{#unless line.announced}}
+      <tr>
+        <th>{{line.label}}</th>
+        <td>{{line.text}}</td>
+      </tr>
+      {{/unless}}
+      {{/each}}
+      {{#if hp}}
+      <tr class="kd20-breakdown-total">
+        <th>HP</th>
+        <td>{{hp.before}} → {{hp.after}} / {{hp.max}}</td>
+      </tr>
+      {{/if}}
+    </tbody>
+  </table>
+
+  {{#if hasAnnounced}}
+  <div class="kd20-feat-notes">
+    {{#each lines as |line|}}
+    {{#if line.announced}}<p><strong>{{line.label}}:</strong> {{line.text}}</p>{{/if}}
+    {{/each}}
+    <p class="kd20-card-note">Announced only — the GM applies it.</p>
+  </div>
+  {{/if}}
+
+  <p class="kd20-card-note">Unchecked — no d20, no tier.</p>
+</div>

@@ -309,8 +309,9 @@ export async function rollCheck({ actor, statKey, target = null, specDieSize = "
  * is usually the attacker's total (a Save is a contest); a tie is a Success, so
  * the defense holds.
  *
- * TODO: active/passive contest automation (pull the attacker's total from their
- * card instead of typing it in).
+ * Rolled from the sheet, the attacker's total is typed in. Forced by an active
+ * feat (core rules v0.47), rollContest() rolls it with the caster's total as
+ * the target and a `contest` describing what failing costs.
  *
  * @param {object} options
  * @param {Actor} options.actor
@@ -318,8 +319,9 @@ export async function rollCheck({ actor, statKey, target = null, specDieSize = "
  * @param {number|null} options.target         The attacker's total or DC, or null.
  * @param {string} [options.specDieSize]      "" for none, or d6/d8/d10/d12.
  * @param {number} [options.modifier]         A situational GM ±, added to the total.
+ * @param {object|null} [options.contest]     Set by rollContest(); see contestContext().
  */
-export async function rollSave({ actor, saveKey, target = null, specDieSize = "", modifier = 0 }) {
+export async function rollSave({ actor, saveKey, target = null, specDieSize = "", modifier = 0, contest = null }) {
   if ( !requireKD20Data(actor) ) return;
   const save = actor.system.saves[saveKey];
   const rolls = [];
@@ -333,7 +335,10 @@ export async function rollSave({ actor, saveKey, target = null, specDieSize = ""
     version: 1,
     kind: "save",
     // The card title reads "Stand Firm Save"; the sheet row is just "Stand Firm".
-    label: `${SAVE_LABELS[saveKey]} Save`,
+    label: contest ? `${SAVE_LABELS[saveKey]} Save vs. ${contest.featName}` : `${SAVE_LABELS[saveKey]} Save`,
+    // Core rules v0.47: a Save forced by an active feat carries what failing
+    // costs, so the card (and any re-post after Action Dice) can say so.
+    contest,
     actorUuid: actor.uuid,
     saveKey,
     statKey: save.stat,
@@ -366,10 +371,48 @@ export async function rollSave({ actor, saveKey, target = null, specDieSize = ""
  *                                               secret if the setting hides it.
  * @param {object[]} [options.targets]           Two or more targets, from describeTargets().
  */
-export async function rollAttack({ actor, weapon, target = null, specDieSize = "", modifier = 0,
-  targetName = null, targetFromToken = false, targets = [] }) {
+export async function rollAttack({ actor, weapon, ...options }) {
   if ( !requireKD20Data(actor) ) return;
-  const statKey = weapon.system.attackStat;
+  const damageStat = weapon.system.damageStat;
+  return rollAttackFrom({
+    actor,
+    label: `${weapon.name} Attack`,
+    source: { weaponUuid: weapon.uuid },
+    statKey: weapon.system.attackStat,
+    damage: {
+      die: weapon.system.damageDie,
+      statKey: damageStat,
+      statBonus: actor.system.stats[damageStat].bonus,
+      precisionDie: weapon.system.effectivePrecisionDie
+    },
+    ...options
+  });
+}
+
+/**
+ * The attack roll itself, whatever supplies the damage: a weapon (rollAttack)
+ * or an active feat opposed by AC (core rules v0.47 — Bolt, Smite). One d20,
+ * resolved against one AC or against each targeted token's AC.
+ *
+ * @param {object} options
+ * @param {Actor} options.actor
+ * @param {string} options.label                The card title.
+ * @param {object} options.source               Uuids recorded on the state ({weaponUuid} / {featUuid, ...}).
+ * @param {string} options.statKey              The attack stat.
+ * @param {object|null} options.damage          {die, statKey, statBonus, precisionDie, extraDie?};
+ *                                              null for an attack that deals no damage.
+ * @param {object|null} [options.feat]          An active feat's announcements (see featNotes in buildCardContext).
+ * @param {boolean} [options.followUp]          Does a Decisive/Supreme earn a Follow-Up? Weapons: yes.
+ * @param {number|null} [options.target]
+ * @param {string} [options.specDieSize]
+ * @param {number} [options.modifier]
+ * @param {string|null} [options.targetName]
+ * @param {boolean} [options.targetFromToken]
+ * @param {object[]} [options.targets]
+ */
+export async function rollAttackFrom({ actor, label, source = {}, statKey, damage, feat = null, followUp = true,
+  target = null, specDieSize = "", modifier = 0, targetName = null, targetFromToken = false, targets = [] }) {
+  if ( !requireKD20Data(actor) ) return;
   const statBonus = actor.system.stats[statKey].bonus;
   const rolls = [];
 
@@ -381,9 +424,9 @@ export async function rollAttack({ actor, weapon, target = null, specDieSize = "
   const state = {
     version: 1,
     kind: "attack",
-    label: `${weapon.name} Attack`,
+    label,
     actorUuid: actor.uuid,
-    weaponUuid: weapon.uuid,
+    ...source,
     statKey,
     statBonus,
     d20: d20.total,
@@ -396,20 +439,189 @@ export async function rollAttack({ actor, weapon, target = null, specDieSize = "
     targetFromToken,
     targets,
     // Damage is rolled lazily — only on a hit, per spec section 5.
-    damage: {
-      die: weapon.system.damageDie,
-      statKey: weapon.system.damageStat,
-      statBonus: actor.system.stats[weapon.system.damageStat].bonus,
-      precisionDie: weapon.system.effectivePrecisionDie,
+    damage: damage ? {
+      die: damage.die,
+      statKey: damage.statKey ?? null,
+      statBonus: damage.statBonus ?? 0,
+      // null = no Precision Die (an area feat, or none set).
+      precisionDie: damage.precisionDie ?? null,
+      // Wrath of the Unbroken Blade: a paid-for bonus die on any hit.
+      extraDie: damage.extraDie ?? null,
       dieResult: null,
-      precisionResult: null
-    },
+      precisionResult: null,
+      extraResult: null
+    } : null,
+    followUpAllowed: followUp,
+    feat,
     superseded: false
   };
 
   await ensureDamage(state, damageOutcome(state), rolls);
 
   return postRollCard({ actor, state, rolls });
+}
+
+/**
+ * Core rules v0.47 — a checked active feat opposed by a named Save (the
+ * asymmetric contest: Blast -> Evade, Rattled/Taunt -> Be Brave).
+ *
+ * The caster rolls once and a "cast" card shows the total. Damage, if any, is
+ * rolled ONCE here and shared by every target that fails (its Precision Die,
+ * for a single-target feat, too — it counts only where the caster beats the
+ * Save by 10+). The caster may spend Action Dice on the cast card first, like
+ * any roll; then its "Roll Saves" button (rollCastSaves) has each target roll
+ * the named Save against the final total, on its own Save card: a tie holds
+ * (ties favour the defender), and the defender may spend Action Dice on it.
+ *
+ * Track-agnostic: any actor with KD20 Saves can be a target or a caster.
+ *
+ * @param {object} options
+ * @param {Actor} options.actor               The caster.
+ * @param {string} options.label              The cast card's title.
+ * @param {object} [options.source]           Uuids recorded on the state.
+ * @param {string} options.statKey            The caster's roll stat.
+ * @param {string} options.saveKey            The Save every target rolls.
+ * @param {string} options.featName           Named on each Save card.
+ * @param {object|null} options.damage        {die, statKey, statBonus, precisionDie} or null.
+ * @param {object|null} [options.feat]        {payload, combine, decisive, supreme} announcements.
+ * @param {Array<{name: string, tokenUuid: string|null, actor: Actor|null}>} [options.targets]
+ * @param {string} [options.specDieSize]
+ * @param {number} [options.modifier]
+ */
+export async function rollContest({ actor, label, source = {}, statKey, saveKey, featName, damage = null, feat = null,
+  targets = [], specDieSize = "", modifier = 0 }) {
+  if ( !requireKD20Data(actor) ) return;
+  const rolls = [];
+
+  const d20 = await rollDie("1d20");
+  rolls.push(d20.roll);
+  const specDie = await rollSpecDie(specDieSize, rolls);
+
+  // Damage on a failed Save, rolled once for everyone.
+  let rolledDamage = null;
+  if ( damage ) {
+    const dmg = await rollDie(damageFormula(damage.die));
+    rolls.push(dmg.roll);
+    let precisionResult = null;
+    if ( damage.precisionDie ) {
+      const prec = await rollDie(`1${damage.precisionDie}`);
+      rolls.push(prec.roll);
+      precisionResult = prec.total;
+    }
+    rolledDamage = {
+      die: damage.die,
+      statKey: damage.statKey ?? null,
+      statBonus: damage.statBonus ?? 0,
+      precisionDie: damage.precisionDie ?? null,
+      dieResult: dmg.total,
+      precisionResult
+    };
+  }
+
+  const able = targets.filter(t => hasKD20Data(t.actor));
+  const state = {
+    version: 1,
+    kind: "cast",
+    label,
+    actorUuid: actor.uuid,
+    ...source,
+    statKey,
+    statBonus: actor.system.stats[statKey].bonus,
+    d20: d20.total,
+    specDie,
+    specDieSize: specDieSize || null,
+    modifier,
+    actionDice: [],
+    target: null,
+    damage: rolledDamage,
+    cast: {
+      saveKey,
+      saveLabel: SAVE_LABELS[saveKey],
+      featName,
+      casterName: actor.name,
+      // Remembered at cast time, so the caster need not keep them targeted.
+      targets: able.map(t => ({ name: t.name, tokenUuid: t.tokenUuid ?? null, actorUuid: t.actor.uuid })),
+      byHand: targets.filter(t => !hasKD20Data(t.actor)).map(t => t.name)
+    },
+    feat,
+    superseded: false
+  };
+  return postRollCard({ actor, state, rolls });
+}
+
+/**
+ * The cast card's "Roll Saves" button: each remembered target rolls the named
+ * Save against the caster's CURRENT total — after any Action Dice the caster
+ * spent (each spend re-posts the card, so the newest card holds the final
+ * total). Afterwards the cast card is closed: no more spending, no second roll.
+ *
+ * @param {ChatMessage} message   The newest cast card.
+ */
+export async function rollCastSaves(message) {
+  const state = message.getFlag(FLAG_SCOPE, "state");
+  if ( (state?.kind !== "cast") || message.getFlag(FLAG_SCOPE, "superseded")
+    || message.getFlag(FLAG_SCOPE, "savesRolled") ) return;
+  // Close the card first, so a double click cannot roll twice.
+  await message.setFlag(FLAG_SCOPE, "savesRolled", true);
+
+  const total = computeTotal(state);
+  const c = state.cast;
+  const contest = { featName: c.featName, casterName: c.casterName, damage: state.damage, ...(state.feat ?? {}) };
+  for ( const t of c.targets ) {
+    const token = t.tokenUuid ? await fromUuid(t.tokenUuid) : null;
+    const target = token?.actor ?? await fromUuid(t.actorUuid);
+    if ( !hasKD20Data(target) ) {
+      ui.notifications.warn(`KD20 | ${t.name} can no longer be found; roll its ${c.saveLabel} Save by hand against ${total}.`);
+      continue;
+    }
+    const trained = target.system.saves?.[c.saveKey]?.trained;
+    await rollSave({ actor: target, saveKey: c.saveKey, target: total, specDieSize: trained ? "d6" : "", contest });
+  }
+}
+
+/**
+ * What a contested Save's card says: does the defender hold, and if not, what
+ * does failing cost? Pure, for the card and the tests.
+ *
+ * The caster's tier is read from the caster's side of the same margin (caster
+ * total vs. the Save total): beating the Save by 10+ is the caster's Decisive,
+ * by 20+ Supreme. A tie holds.
+ *
+ * @param {object} contest   state.contest.
+ * @param {number} saveTotal
+ * @param {number} casterTotal
+ * @returns {object}
+ */
+export function contestContext(contest, saveTotal, casterTotal) {
+  const held = saveTotal >= casterTotal;
+  const caster = held ? null : resolveOutcome({ total: casterTotal, target: saveTotal }).tier;
+  const lines = [];
+  let damageTotal = null;
+  if ( !held ) {
+    const d = contest.damage;
+    if ( d ) {
+      const precision = earnsPrecisionDie(caster) ? (d.precisionResult ?? 0) : 0;
+      damageTotal = d.dieResult + d.statBonus + precision;
+      const parts = [`${d.die} ${d.dieResult}`];
+      if ( d.statBonus ) parts.push(`${STAT_LABELS[d.statKey]} ${d.statBonus < 0 ? "−" : "+"}${Math.abs(d.statBonus)}`);
+      if ( precision ) parts.push(`Precision ${d.precisionDie} ${precision}`);
+      lines.push({ label: "Damage", text: `takes ${damageTotal} (${parts.join(", ")})` });
+    }
+    const payload = (contest.payload ?? []).join(contest.combine === "or" ? " — or — " : " · ");
+    if ( payload ) lines.push({ label: "Effect", text: payload });
+    const supreme = contest.supreme || (contest.decisive ? `${contest.decisive}, plus a rider (GM's call)` : "");
+    if ( (caster === TIERS.decisive) && contest.decisive ) lines.push({ label: "Decisive", text: contest.decisive });
+    if ( (caster === TIERS.supreme) && supreme ) lines.push({ label: "Supreme", text: supreme });
+  }
+  return {
+    featName: contest.featName,
+    casterName: contest.casterName,
+    casterTotal,
+    held,
+    casterTier: caster,
+    damageTotal,
+    lines
+  };
 }
 
 /**
@@ -446,8 +658,17 @@ async function ensureDamage(state, outcome, rolls) {
     state.damage.dieResult = dmg.total;
   }
 
-  // One Precision Die on Decisive or Supreme — never two, never doubled.
-  if ( earnsPrecisionDie(outcome.tier) && (state.damage.precisionResult === null) ) {
+  // Wrath of the Unbroken Blade (v0.47 active feats): one paid-for bonus die on
+  // any hit, in addition to any Precision Die. Older cards have no extraDie.
+  if ( state.damage.extraDie && (state.damage.extraResult ?? null) === null ) {
+    const extra = await rollDie(`1${state.damage.extraDie}`);
+    rolls.push(extra.roll);
+    state.damage.extraResult = extra.total;
+  }
+
+  // One Precision Die on Decisive or Supreme — never two, never doubled. An
+  // area feat has none (precisionDie null): breadth trades the telling blow.
+  if ( earnsPrecisionDie(outcome.tier) && state.damage.precisionDie && (state.damage.precisionResult === null) ) {
     const prec = await rollDie(`1${state.damage.precisionDie}`);
     rolls.push(prec.roll);
     state.damage.precisionResult = prec.total;
@@ -467,6 +688,11 @@ async function ensureDamage(state, outcome, rolls) {
 export async function spendActionDice(message, count) {
   const state = foundry.utils.deepClone(message.getFlag(FLAG_SCOPE, "state"));
   if ( !state ) return;
+  // A cast card whose targets already rolled their Saves is closed (v0.47).
+  if ( message.getFlag(FLAG_SCOPE, "savesRolled") ) {
+    ui.notifications.warn("KD20 | The targets have already rolled their Saves against this total.");
+    return;
+  }
 
   const actor = await fromUuid(state.actorUuid);
   if ( !actor ) {
@@ -585,8 +811,11 @@ export function buildCardContext(state, { isRepost = false } = {}) {
       statBonus: d.statBonus,
       precisionDie: d.precisionDie,
       precisionResult: d.precisionResult,
-      base: d.dieResult + d.statBonus,
-      total: d.dieResult + d.statBonus + (d.precisionResult ?? 0)
+      extraDie: d.extraDie ?? null,
+      extraResult: d.extraResult ?? null,
+      // Every hit takes the base and any paid-for bonus die.
+      base: d.dieResult + d.statBonus + (d.extraResult ?? 0),
+      total: d.dieResult + d.statBonus + (d.extraResult ?? 0) + (d.precisionResult ?? 0)
     };
   }
 
@@ -606,12 +835,21 @@ export function buildCardContext(state, { isRepost = false } = {}) {
       damageTotal: (o.isHit && damage)
         ? damage.base + (earnsPrecisionDie(o.tier) ? (damage.precisionResult ?? 0) : 0)
         : null,
-      followUp: earnsPrecisionDie(o.tier)
+      followUp: (state.followUpAllowed !== false) && earnsPrecisionDie(o.tier)
     };
   }) : [];
 
   // In multi-target mode there is no single target, tier or follow-up.
   const single = isMulti ? resolveOutcome({ total, target: null }) : outcome;
+
+  // Weapons always earn a Follow-Up on Decisive/Supreme; an active feat says so
+  // in its Escalation slot. Older cards have no flag, so they default to yes.
+  const followUpAllowed = state.followUpAllowed !== false;
+  const hasPrecision = Boolean(state.damage?.precisionDie);
+  let followUp = null;
+  if ( followUpAllowed ) {
+    followUp = single.tier === TIERS.supreme ? "supreme" : single.tier === TIERS.decisive ? "decisive" : null;
+  }
 
   return {
     label: state.label,
@@ -637,9 +875,76 @@ export function buildCardContext(state, { isRepost = false } = {}) {
     isHit: single.isHit,
     damage,
     // Spec section 5: surface Follow-Up as a GM reminder; not automated in v1.
-    followUp: single.tier === TIERS.supreme ? "supreme"
-      : single.tier === TIERS.decisive ? "decisive" : null
+    followUp,
+    hasPrecision,
+    featNotes: featNotes(state.feat, { isMulti, single, targetRows }),
+    cast: castContext(state),
+    contest: (state.kind === "save") && state.contest && Number.isFinite(state.target)
+      ? contestContext(state.contest, total, state.target) : null
   };
+}
+
+/**
+ * The cast card of a feat opposed by a Save: which Save the targets roll, who
+ * rolled it automatically, and the shared damage on a failure.
+ * @param {object} state
+ * @returns {object|null}
+ */
+function castContext(state) {
+  if ( state.kind !== "cast" ) return null;
+  const d = state.damage;
+  return {
+    saveLabel: state.cast.saveLabel,
+    targets: state.cast.targets.map(t => t.name).join(", "),
+    byHand: state.cast.byHand.join(", "),
+    damage: d ? {
+      die: d.die,
+      dieResult: d.dieResult,
+      statLabel: d.statKey ? STAT_LABELS[d.statKey] : null,
+      statBonus: d.statBonus,
+      base: d.dieResult + d.statBonus,
+      precisionDie: d.precisionDie,
+      precisionResult: d.precisionResult
+    } : null
+  };
+}
+
+/**
+ * Core rules v0.47: an active feat's States and Modifiers, ANNOUNCED for the GM
+ * to apply (not tracked), plus what Decisive and Supreme add (Escalation).
+ *
+ *  - Single target: the lines that the one outcome earns.
+ *  - Several targets: each line names which targets it applies to.
+ *
+ * A Supreme with no authored text of its own reads as the Decisive result plus
+ * a rider, the GM's call (core rules, Effect Escalation).
+ *
+ * @param {object|null} feat      state.feat: {payload: string[], combine, decisive, supreme}.
+ * @param {object} context
+ * @returns {Array<{label: string, text: string}>}
+ */
+function featNotes(feat, { isMulti, single, targetRows }) {
+  if ( !feat ) return [];
+  const payload = (feat.payload ?? []).join(feat.combine === "or" ? " — or — " : " · ");
+  const supreme = feat.supreme || (feat.decisive ? `${feat.decisive}, plus a rider (GM's call)` : "");
+  const notes = [];
+
+  if ( !isMulti ) {
+    if ( !single.isHit ) return [];
+    if ( payload ) notes.push({ label: "Effect", text: payload });
+    if ( (single.tier === TIERS.decisive) && feat.decisive ) notes.push({ label: "Decisive", text: feat.decisive });
+    if ( (single.tier === TIERS.supreme) && supreme ) notes.push({ label: "Supreme", text: supreme });
+    return notes;
+  }
+
+  const names = test => targetRows.filter(test).map(r => r.name).join(", ");
+  const hit = names(r => r.isHit);
+  const decisive = names(r => r.tier === TIERS.decisive);
+  const supremeNames = names(r => r.tier === TIERS.supreme);
+  if ( payload && hit ) notes.push({ label: `Effect on ${hit}`, text: payload });
+  if ( feat.decisive && decisive ) notes.push({ label: `Decisive on ${decisive}`, text: feat.decisive });
+  if ( supreme && supremeNames ) notes.push({ label: `Supreme on ${supremeNames}`, text: supreme });
+  return notes;
 }
 
 /* -------------------------------------------- */
@@ -678,15 +983,43 @@ export function onRenderChatCard(message, html) {
   }
 
   const button = html.querySelector("[data-action='kd20SpendActionDice']");
-  if ( !button ) return;
+  const rollSavesButton = html.querySelector("[data-action='kd20RollSaves']");
+  if ( !button && !rollSavesButton ) return;
 
   const state = message.getFlag(FLAG_SCOPE, "state");
   const superseded = message.getFlag(FLAG_SCOPE, "superseded");
+  // A cast card (v0.47) closes once its targets have rolled their Saves.
+  const savesRolled = message.getFlag(FLAG_SCOPE, "savesRolled");
   const actor = state ? fromUuidSync(state.actorUuid) : null;
+  const open = actor?.isOwner && !superseded && !savesRolled;
 
+  if ( superseded || savesRolled ) html.querySelector(".kd20-cast-pending")?.remove();
+  if ( savesRolled ) {
+    const note = document.createElement("p");
+    note.className = "kd20-card-note";
+    note.textContent = "Saves rolled — see each target's Save card.";
+    html.querySelector(".kd20-cast")?.append(note);
+  }
+
+  if ( rollSavesButton ) {
+    if ( !open ) rollSavesButton.remove();
+    else rollSavesButton.addEventListener("click", async event => {
+      event.preventDefault();
+      rollSavesButton.disabled = true;
+      button?.setAttribute("disabled", "");
+      try {
+        await rollCastSaves(message);
+      } finally {
+        rollSavesButton.disabled = false;
+        button?.removeAttribute("disabled");
+      }
+    });
+  }
+
+  if ( !button ) return;
   // Only offer the button to someone who owns the character and has dice left,
   // and only on the newest card in a chain.
-  const usable = actor?.isOwner && !superseded && (actor.system.actionDice?.value > 0);
+  const usable = open && (actor.system.actionDice?.value > 0);
   if ( !usable ) {
     button.remove();
     return;
@@ -742,14 +1075,40 @@ async function promptActionDiceCount(pool) {
  *                                          for a trained Save (v0.45), else "" (None).
  * @returns {Promise<{target: number|null, specDieSize: string, modifier: number}|null>}
  */
-export async function promptRollOptions(title, targetLabel = "DC", { specDieSize = "" } = {}) {
+export async function promptRollOptions(title, targetLabel = "DC", { specDieSize = "", targetValue = null,
+  specNote = "save" } = {}) {
+  const value = Number.isFinite(targetValue) ? ` value="${targetValue}"` : "";
   const result = await promptDialog(title, `
       <div class="form-group">
         <label for="kd20-target">${targetLabel}</label>
-        <input id="kd20-target" type="number" name="target" step="1" placeholder="leave blank for none" autofocus>
-      </div>`, { specDieSize });
+        <input id="kd20-target" type="number" name="target" step="1"${value} placeholder="leave blank for none" autofocus>
+      </div>`, { specDieSize, specNote });
   if ( !result ) return null;
   return { target: parseTarget(result.target), ...readDialogOptions(result) };
+}
+
+/**
+ * Core rules v0.47: the dialog for a feat opposed by a Save. No target number —
+ * the targets' Saves are rolled against the caster's total — so it lists who
+ * will roll, then the usual Specialization Die and modifier.
+ * @param {string} title
+ * @param {Iterable<Token>} tokens
+ * @param {object} options
+ * @param {string} options.saveLabel        e.g. "Evade".
+ * @param {string} [options.specDieSize]
+ * @returns {Promise<{specDieSize: string, modifier: number}|null>}
+ */
+export async function promptContestOptions(title, tokens, { saveLabel, specDieSize = "" }) {
+  const esc = foundry.utils.escapeHTML;
+  const names = Array.from(tokens ?? [], t => esc(t.name ?? t.document?.name ?? "Unknown"));
+  const who = names.length
+    ? `<p>Each target rolls <strong>${esc(saveLabel)} Save</strong> against your total:</p>
+      <ul>${names.map(n => `<li>${n}</li>`).join("")}</ul>`
+    : `<p>No targets selected. Your total is posted; each defender rolls
+      <strong>${esc(saveLabel)} Save</strong> by hand against it.</p>`;
+  const result = await promptDialog(title, who, { specDieSize, specNote: "feat" });
+  if ( !result ) return null;
+  return readDialogOptions(result);
 }
 
 /**
@@ -770,9 +1129,14 @@ export function canSeeTargetAc() {
  *
  * @param {string} title
  * @param {Iterable<Token>} [tokens]   Defaults to game.user.targets.
+ * @param {object} [options]
+ * @param {string} [options.specDieSize]   The die picked when the dialog opens: "d6"
+ *                                          for an active feat that grants one, else "".
+ * @param {Item[]} [options.weapons]       Offer a weapon picker (an active feat that
+ *                                          rides a weapon, e.g. Smite). Adds `weaponId`.
  * @returns {Promise<object|null>}    Options for rollAttack(), or null if cancelled.
  */
-export async function promptAttackOptions(title, tokens = game.user.targets) {
+export async function promptAttackOptions(title, tokens = game.user.targets, { specDieSize = "", weapons = null } = {}) {
   const targets = describeTargets(tokens);
   const revealAc = canSeeTargetAc();
   const esc = foundry.utils.escapeHTML;
@@ -803,11 +1167,22 @@ export async function promptAttackOptions(title, tokens = game.user.targets) {
       </div>`;
   }
 
-  const result = await promptDialog(title, field);
+  if ( weapons ) {
+    field = `
+      <div class="form-group">
+        <label for="kd20-weapon">Weapon</label>
+        <select id="kd20-weapon" name="weaponId">
+          ${weapons.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join("")}
+        </select>
+      </div>${field}`;
+  }
+
+  const result = await promptDialog(title, field, { specDieSize, specNote: "feat" });
   if ( !result ) return null;
   return {
     ...resolveAttackTarget({ targets, input: result.target, revealAc }),
-    ...readDialogOptions(result)
+    ...readDialogOptions(result),
+    ...(weapons ? { weaponId: String(result.weaponId ?? "") } : {})
   };
 }
 
@@ -833,12 +1208,15 @@ export function readDialogOptions(result) {
  * @param {string} [options.specDieSize]   The die picked when the dialog opens ("" = None).
  * @returns {Promise<object|null>}
  */
-async function promptDialog(title, targetHtml, { specDieSize = "" } = {}) {
+async function promptDialog(title, targetHtml, { specDieSize = "", specNote = "save" } = {}) {
   const { DialogV2 } = foundry.applications.api;
   const picked = SPEC_DIE_SIZES.includes(specDieSize) ? specDieSize : "";
   const option = (value, label) => `<option value="${value}"${value === picked ? " selected" : ""}>${label}</option>`;
+  // Why the dialog opened with a die picked: a trained Save, or an active feat
+  // whose Roll slot carries one (core rules v0.47).
+  const why = specNote === "feat" ? "This feat grants a Specialization Die" : "This Save is trained";
   const trainedNote = picked ? `
-      <p class="notes">This Save is trained, so a ${picked} is picked. Set None if its trigger does not fire.</p>` : "";
+      <p class="notes">${why}, so a ${picked} is picked. Set None if its trigger does not fire.</p>` : "";
   return DialogV2.input({
     window: { title },
     content: `${targetHtml}

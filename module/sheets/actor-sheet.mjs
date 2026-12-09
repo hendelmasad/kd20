@@ -15,6 +15,7 @@ const { ActorSheetV2 } = foundry.applications.sheets;
 import { STAT_KEYS, STAT_LABELS, SAVE_KEYS, SAVE_LABELS, SAVE_COVERAGE, ARMOUR_CATEGORIES } from "../config.mjs";
 import { rollCheck, rollSave, rollAttack, refreshActionDice, promptRollOptions, promptAttackOptions }
   from "../dice/kd20-roll.mjs";
+import { activateFeat, usedThisCombat } from "../dice/active-feat.mjs";
 
 export default class KD20CharacterSheet extends HandlebarsApplicationMixin(ActorSheetV2) {
 
@@ -32,6 +33,7 @@ export default class KD20CharacterSheet extends HandlebarsApplicationMixin(Actor
       rollStat: KD20CharacterSheet.#onRollStat,
       rollSave: KD20CharacterSheet.#onRollSave,
       rollAttack: KD20CharacterSheet.#onRollAttack,
+      activateFeat: KD20CharacterSheet.#onActivateFeat,
       toggleEquipped: KD20CharacterSheet.#onToggleEquipped,
       refreshActionDice: KD20CharacterSheet.#onRefreshActionDice
     }
@@ -109,6 +111,13 @@ export default class KD20CharacterSheet extends HandlebarsApplicationMixin(Actor
     // Split the actor's owned items into the four KD20 categories.
     context.gateways = this.actor.items.filter(i => i.type === "gateway");
     context.feats = this.actor.items.filter(i => i.type === "feat");
+    // Core rules v0.47: the button of each usable active feat, by item id. A
+    // dormant feat does not function, so it gets no button. A once-per-combat
+    // feat already used in the running combat says so (the click is still
+    // checked, since the sheet does not re-render when a combat ends).
+    context.featButtons = Object.fromEntries(context.feats
+      .filter(f => f.system.isActive && !f.system.dormant)
+      .map(f => [f.id, { label: f.system.activateLabel, used: usedThisCombat(f) }]));
     context.weapons = this.actor.items.filter(i => i.type === "weapon");
     context.armour = this.actor.items.filter(i => i.type === "armour").map(item => ({
       item,
@@ -215,6 +224,19 @@ export default class KD20CharacterSheet extends HandlebarsApplicationMixin(Actor
     const options = await promptAttackOptions(`${weapon.name} Attack`);
     if ( !options ) return;
     await rollAttack({ actor: this.actor, weapon, ...options });
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Core rules v0.47: activate the clicked active feat (its "Attack" or
+   * "Activate" button). The feat's five slots decide what happens.
+   * @this {KD20CharacterSheet}
+   */
+  static async #onActivateFeat(event, target) {
+    const feat = this.#getItem(target);
+    if ( feat?.type !== "feat" ) return;
+    await activateFeat({ actor: this.actor, feat });
   }
 
   /* -------------------------------------------- */

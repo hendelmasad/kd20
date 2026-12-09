@@ -62,7 +62,8 @@ const EXPECTED = {
   character: ["stats", "hp", "defence", "actionDice", "xp", "conditions", "biography"],
   gateway: ["description", "hpBonus", "saveProfile", "unarmoredStat", "benefit", "costXp"],
   feat: ["description", "featType", "trigger", "effect", "grantsSpecializationDie",
-    "prerequisite", "costXp", "mechanic", "deity", "vow", "dormant"],
+    "prerequisite", "costXp", "mechanic", "deity", "vow", "dormant",
+    "isActive", "cost", "rollMode", "rollStat", "amountDie", "defense", "payload", "escalation"],
   weapon: ["description", "damageDie", "precisionDie", "attackStat", "damageStat",
     "reach", "properties"],
   armour: ["description", "category", "armourBonus", "isShield", "equipped"]
@@ -1028,7 +1029,7 @@ console.log("\n=== Seeded content: the computed feats, and no retired Save names
   check("armour pack has exactly the four starter pieces", Object.keys(armour).length === 4, Object.keys(armour).join(", "));
 
   const { CONTENT_VERSION } = await import("../module/seed-content.mjs");
-  check("CONTENT_VERSION bumped to 10", CONTENT_VERSION === "10", `got ${CONTENT_VERSION}`);
+  check("CONTENT_VERSION is at least 10 (v0.45 Saves content)", Number(CONTENT_VERSION) >= 10, `got ${CONTENT_VERSION}`);
 }
 
 /* -------------------------------------------- */
@@ -1301,7 +1302,8 @@ globalThis.Roll = class {
 };
 globalThis.ui = { notifications: { warn: m => harness.warnings.push(m), info: () => {}, error: m => harness.warnings.push(m) } };
 foundry.utils.deepClone ??= o => structuredClone(o);
-foundry.applications = { handlebars: { renderTemplate: async (path, ctx) => compile("../templates/chat/roll-card.hbs")(ctx) } };
+foundry.applications = { handlebars: { renderTemplate: async (path, ctx) =>
+  compile(`../${path.replace("systems/kd20/", "")}`)(ctx) } };
 foundry.documents = { ChatMessage: { implementation: {
   getSpeaker: () => ({}),
   create: async data => { harness.posted.push(data); return data; }
@@ -1587,6 +1589,880 @@ console.log("\n=== v0.9.0 C: Specialization Die size + GM modifier ===");
     harness.formulas.join(",") === "2d6,2d8", harness.formulas.join(","));
   check("re-posted card renders with no NaN/undefined/null", badText(lastHtml()).length === 0, badText(lastHtml()).join(","));
   check("no warnings raised during any roll", harness.warnings.length === 0, harness.warnings.join(" | "));
+}
+
+console.log("\n=== v0.11.0 phase 1: active-feat slots + sheet button ===");
+{
+  const active = await import("../module/dice/active-feat.mjs");
+  const feat = data => new models.feat(data, { parent: null });
+
+  // Passive feats are untouched: the default is not active.
+  const plain = feat({});
+  check("feat default: not active, checked, opposed by AC, single scope, no payload",
+    plain.isActive === false && plain.rollMode === "checked" && plain.defense.type === "ac"
+    && plain.payload.scope === "single" && !plain.payload.damage.enabled && plain.payload.state.lever === ""
+    && plain.cost.actionDice === 0 && plain.cost.oncePerCombat === false);
+  check("passive feat: no slots described", active.describeActiveFeat(plain) === null);
+
+  // The worked mappings of core rules v0.47 validate against the schema.
+  const BOLT = { isActive: true, grantsSpecializationDie: true, rollStat: "int",
+    defense: { type: "ac" }, payload: { damage: { enabled: true, die: "d8", stat: "int" } },
+    escalation: { precisionDie: "d8", followUp: true } };
+  const BLAST = { isActive: true, grantsSpecializationDie: false, rollStat: "int",
+    defense: { type: "save", save: "evade" },
+    payload: { scope: "area", damage: { enabled: true, die: "d6", stat: "int" } },
+    escalation: { precisionDie: "d6", followUp: true } };
+  const RATTLED = { isActive: true, rollStat: "cha", defense: { type: "save", save: "beBrave" },
+    payload: { state: { name: "Rattled", lever: "modifier", value: -3, effect: "on its next action" } },
+    escalation: { axis: "magnitude", decisive: "−5 and it cannot simply ignore you" } };
+  const TAUNT = { isActive: true, rollStat: "cha", cost: { actionDice: 1 }, defense: { type: "save", save: "beBrave" },
+    payload: { state: { name: "Taunted", lever: "permission", effect: "must direct its next action at you" } },
+    escalation: { axis: "duration", decisive: "cannot ignore you for a second round" } };
+  const RUSH = { isActive: true, rollMode: "unchecked", amountDie: "actionDie",
+    cost: { actionDice: 1, oncePerCombat: true }, defense: { type: "self" }, payload: { heal: { enabled: true } } };
+  for ( const [name, data] of Object.entries({ BOLT, BLAST, RATTLED, TAUNT, RUSH }) ) {
+    const err = schemas.feat.validate({ ...defaults.feat, ...data,
+      cost: { ...defaults.feat.cost, ...data.cost },
+      defense: { ...defaults.feat.defense, ...data.defense },
+      payload: foundry.utils.mergeObject(foundry.utils.deepClone(defaults.feat.payload), data.payload ?? {}),
+      escalation: { ...defaults.feat.escalation, ...data.escalation } });
+    check(`${name}: five-slot data validates`, !err, String(err));
+  }
+  check("a State's Ladder value is capped at ±5",
+    Boolean(schemas.feat.validate({ ...defaults.feat,
+      payload: { ...defaults.feat.payload, state: { ...defaults.feat.payload.state, value: -7 } } })));
+  check("an unknown Opposed-by is rejected",
+    Boolean(schemas.feat.validate({ ...defaults.feat, defense: { ...defaults.feat.defense, type: "will" } })));
+
+  // Button label: Attack for checked-vs-AC, Activate otherwise.
+  check("Bolt's button reads Attack", feat(BOLT).activateLabel === "Attack" && feat(BOLT).isAttack);
+  check("Blast / Rattled / Adrenaline Rush buttons read Activate",
+    [BLAST, RATTLED, RUSH].every(d => feat(d).activateLabel === "Activate"));
+  check("unchecked feat is always opposed by self", feat({ ...RUSH, defense: { type: "ac" } }).effectiveDefense === "self");
+
+  // The slot description the activation card shows.
+  const bolt = active.describeActiveFeat(feat(BOLT));
+  check("Bolt: d20 + Intelligence + Specialization Die vs. AC",
+    bolt.roll === "Checked — d20 + Intelligence + Specialization Die" && bolt.opposed === "the target's AC", bolt.roll);
+  check("Bolt: d8 + Intelligence damage, Precision d8",
+    bolt.payload[0] === "Damage: d8 + Intelligence" && bolt.escalation.includes("Precision d8 on Decisive/Supreme"));
+  const blast = active.describeActiveFeat(feat(BLAST));
+  check("Blast: vs. Evade Save, area, and NO Precision Die even if one is set",
+    blast.opposed === "the target's Evade Save" && /^Area/.test(blast.scope)
+    && !blast.escalation.some(l => /Precision/.test(l)) && !blast.roll.includes("Specialization"));
+  const rattled = active.describeActiveFeat(feat(RATTLED));
+  check("Rattled: Be Brave Save, Modifier-State −3, Decisive text",
+    rattled.opposed === "the target's Be Brave Save" && rattled.payload[0] === "State: Rattled — −3; on its next action"
+    && rattled.escalation.includes("Decisive: −5 and it cannot simply ignore you"), rattled.payload.join("|"));
+  const taunt = active.describeActiveFeat(feat(TAUNT));
+  check("Taunt: costs 1 Action Die; Permission note",
+    /Cost: 1 Action Die$/.test(taunt.trigger) && taunt.payload[0] === "State: Taunted — must direct its next action at you",
+    `${taunt.trigger} | ${taunt.payload[0]}`);
+  const rush = active.describeActiveFeat(feat(RUSH));
+  check("Adrenaline Rush: unchecked, self, heal by the Action Die, once per combat, no escalation",
+    rush.unchecked && rush.opposed === "nothing — self" && rush.payload[0] === "Heal: Spent Action Die (d6) HP"
+    && /1 Action Die, once per combat/.test(rush.trigger) && rush.escalation.length === 0, JSON.stringify(rush));
+
+  // Feat sheet: the Active Feat section appears only when ticked.
+  const featSheet = compile("../templates/item/feat.hbs");
+  const renderSheet = system => featSheet({ document: { name: "Bolt", img: "x.svg" }, editable: true,
+    enriched: {}, systemFields: {}, choices: {}, system });
+  const passiveHtml = renderSheet(plain);
+  check("feat sheet: passive feat shows only the Active tick",
+    passiveHtml.includes('name="system.isActive"') && !passiveHtml.includes("1 · Trigger"));
+  const boltHtml = renderSheet(feat(BOLT));
+  check("feat sheet: active checked feat shows all five slots",
+    ["1 · Trigger", "2 · Roll", "3 · Opposed by", "4 · Payload", "5 · Escalation"].every(h => boltHtml.includes(h))
+    && boltHtml.includes('name="system.rollStat"') && boltHtml.includes('name="system.payload.damage.die" value="d8"'));
+  const rushHtml = renderSheet(feat(RUSH));
+  check("feat sheet: unchecked feat hides stat, defense and escalation pickers",
+    rushHtml.includes('name="system.amountDie"') && !rushHtml.includes('name="system.rollStat"')
+    && !rushHtml.includes('name="system.defense.type"') && !rushHtml.includes('name="system.escalation.precisionDie"'));
+  check("feat sheet (active) renders with no NaN/undefined/null",
+    [boltHtml, rushHtml, renderSheet(feat(RATTLED))].every(h => badText(h).length === 0));
+
+  // Character sheet: a button on active feats only, and none on a dormant one.
+  const sheetSrc = fs.readFileSync(new URL("../templates/actor/character.hbs", import.meta.url), "utf8");
+  const listSrc = sheetSrc.match(/\{\{#each feats as \|item\|\}\}[\s\S]*?\{\{\/each\}\}/)[0];
+  // The same map KD20CharacterSheet._prepareContext builds.
+  const featButtons = (feats, used = () => false) => Object.fromEntries(feats
+    .filter(f => f.system.isActive && !f.system.dormant)
+    .map(f => [f.id, { label: f.system.activateLabel, used: used(f) }]));
+  const feats = [
+    { id: "a", name: "Weapon Master", img: "x", system: plain },
+    { id: "b", name: "Bolt", img: "x", system: feat(BOLT) },
+    { id: "c", name: "Adrenaline Rush", img: "x", system: feat(RUSH) },
+    { id: "d", name: "Smite", img: "x", system: feat({ ...BOLT, deity: "Kael", dormant: true }) }
+  ];
+  const sheetSrcActor = fs.readFileSync(new URL("../module/sheets/actor-sheet.mjs", import.meta.url), "utf8");
+  check("actor sheet builds featButtons from isActive, dormant, activateLabel and usedThisCombat",
+    /featButtons = Object\.fromEntries[\s\S]{0,120}isActive && !f\.system\.dormant[\s\S]{0,80}label: f\.system\.activateLabel, used: usedThisCombat\(f\)/
+      .test(sheetSrcActor));
+  const rows = Handlebars.compile(listSrc)({ editable: true, saveLabels: {}, feats, featButtons: featButtons(feats) })
+    .split("<li").slice(1);
+  check("character sheet: passive feat has no button", !rows[0].includes('data-action="activateFeat"'));
+  check("character sheet: Bolt has an Attack button",
+    /data-action="activateFeat"[^>]*>\s*Attack</.test(rows[1]), rows[1]);
+  check("character sheet: Adrenaline Rush has an Activate button",
+    /data-action="activateFeat"[^>]*>\s*Activate</.test(rows[2]) && !rows[2].includes("(used)"));
+  const usedRows = Handlebars.compile(listSrc)({ editable: true, saveLabels: {}, feats,
+    featButtons: featButtons(feats, f => f === feats[2]) }).split("<li").slice(1);
+  check("character sheet: a once-per-combat feat used this combat reads 'Activate (used)', still clickable",
+    /class="kd20-item-roll kd20-used" data-action="activateFeat"/.test(usedRows[2]) && usedRows[2].includes("Activate (used)")
+    && usedRows[2].includes("Already used this combat") && !usedRows[2].includes("disabled"), usedRows[2]);
+  check("character sheet: dormant active feat has no button", !rows[3].includes('data-action="activateFeat"'));
+  const readOnly = Handlebars.compile(listSrc)({ editable: false, saveLabels: {},
+    feats: [feats[1]], featButtons: featButtons([feats[1]]) });
+  check("character sheet: no button when the sheet is not editable", !readOnly.includes("activateFeat"));
+
+  // Activation of a feat not yet wired (an opposed capability, until phase 6):
+  // an announcement card listing the slots.
+  harness.reset();
+  const actor = stubActor();
+  const SCRAMBLE = { isActive: true, rollStat: "dex", defense: { type: "opposed", opposedStat: "dex" },
+    payload: { state: { name: "Ahead", lever: "permission", effect: "you reach it first" } } };
+  await active.activateFeat({ actor, feat: { name: "Scramble", uuid: "Item.Scramble", system: feat(SCRAMBLE) } });
+  check("opposed-capability feat (v0.11.0 stub) posts one card and rolls nothing",
+    harness.posted.length === 1 && harness.formulas.length === 0, harness.formulas.join(","));
+  check("stub card names the feat and its five slots",
+    ["Scramble", "Trigger", "Roll", "Opposed by", "Payload", "Escalation",
+      "an opposed Dexterity roll (both roll)", "State: Ahead — you reach it first"]
+      .every(s => lastHtml().includes(s)));
+  check("stub card says it is rolled by hand: both sides, higher wins, ties to the defender",
+    lastHtml().includes("Opposed contests are not automated yet")
+    && lastHtml().includes("you roll d20 + Dexterity, each opponent rolls d20 + Dexterity")
+    && lastHtml().includes("ties go to the defender"));
+  check("system.json is v0.11.0, with the matching download URL",
+    JSON.parse(fs.readFileSync(new URL("../system.json", import.meta.url), "utf8")).version === "0.11.0"
+    && fs.readFileSync(new URL("../system.json", import.meta.url), "utf8").includes("/download/v0.11.0/kd20.zip"));
+  check("activation card renders with no NaN/undefined/null", badText(lastHtml()).length === 0, badText(lastHtml()).join(","));
+  harness.reset();
+  await active.activateFeat({ actor, feat: { name: "Weapon Master", uuid: "Item.WM", system: plain } });
+  check("activating a passive feat warns and posts nothing",
+    harness.posted.length === 0 && harness.warnings.length === 1);
+  harness.reset();
+  await active.activateFeat({ actor, feat: { name: "Smite", uuid: "Item.S", system: feat({ ...BOLT, dormant: true }) } });
+  check("activating a dormant feat warns and posts nothing",
+    harness.posted.length === 0 && /dormant/.test(harness.warnings[0] ?? ""));
+}
+
+console.log("\n=== v0.11.0 phase 2: checked vs. AC (the attack path) ===");
+{
+  const active = await import("../module/dice/active-feat.mjs");
+  const feat = (name, data) => ({ name, uuid: `Item.${name}`, system: new models.feat(data, { parent: null }) });
+  const BOLT = { isActive: true, grantsSpecializationDie: true, rollStat: "int", defense: { type: "ac" },
+    payload: { damage: { enabled: true, die: "d8", stat: "int" } },
+    escalation: { precisionDie: "d8", followUp: true, decisive: "the trapping's rider State may apply" } };
+  const bolt = feat("Bolt", BOLT);
+
+  /** The stub actor with int +3, owning the given items. */
+  const caster = (items = []) => {
+    const a = stubActor();
+    a.system.stats.int.bonus = 3;
+    a.items = Object.assign([...items], { get: id => items.find(i => i.id === id) });
+    return a;
+  };
+  let dialogHtml = "";
+  let submit = {};
+  foundry.applications.api = { DialogV2: { input: async ({ content }) => { dialogHtml = content; return submit; } } };
+  game.user = { isGM: true, targets: [] };
+
+  // Success: d20 10 + int 3 + d6 4 = 17 vs AC 13 -> margin 4. d8 6 + int 3 = 9.
+  harness.reset();
+  harness.faces = [10, 4, 6];
+  submit = { target: "13", specDieSize: "d6", modifier: 0 };
+  const actor = caster();
+  await active.activateFeat({ actor, feat: bolt });
+  let s = lastState();
+  check("Bolt: the dialog opens with a d6 Specialization Die picked, with the feat note",
+    /<option value="d6" selected>d6<\/option>/.test(dialogHtml)
+    && dialogHtml.includes("This feat grants a Specialization Die, so a d6 is picked"));
+  check("Bolt: rolls 1d20, 1d6 spec, then 1d8 damage — nothing else",
+    harness.formulas.join(",") === "1d20,1d6,1d8", harness.formulas.join(","));
+  check("Bolt: an attack state on Intelligence, labelled 'Bolt Attack', carrying the feat uuid",
+    s.kind === "attack" && s.label === "Bolt Attack" && s.statKey === "int" && s.statBonus === 3
+    && s.featUuid === "Item.Bolt" && !("weaponUuid" in s));
+  check("Bolt: total 17 vs AC 13 -> Success, damage 6 + Intelligence 3 = 9",
+    roll.computeTotal(s) === 17 && /kd20-tier-success/.test(lastHtml())
+    && /Damage total<\/th>\s*<td>9</.test(lastHtml()) && lastHtml().includes("<th>Intelligence</th>"));
+  check("Bolt Success: no Precision, no Follow-Up, no Decisive note",
+    s.damage.precisionResult === null && !lastHtml().includes("Follow-Up") && !lastHtml().includes("rider State"));
+  check("Bolt: no Action Dice spent (it has no cost); card renders clean",
+    actor.system.actionDice.value === 3 && badText(lastHtml()).length === 0, badText(lastHtml()).join(","));
+
+  // Decisive: 20 + 3 + 6 = 29 vs 13 -> +16. d8 5 + Precision d8 7 + 3 = 15.
+  harness.reset();
+  harness.faces = [20, 6, 5, 7];
+  await active.activateFeat({ actor, feat: bolt });
+  s = lastState();
+  check("Bolt Decisive: Precision d8 rolled, damage 5 + 3 + 7 = 15",
+    harness.formulas.join(",") === "1d20,1d6,1d8,1d8" && s.damage.precisionResult === 7
+    && /Damage total<\/th>\s*<td>15</.test(lastHtml()) && lastHtml().includes("Precision d8"), harness.formulas.join(","));
+  check("Bolt Decisive: Follow-Up offered instead of the Precision Die, Decisive note announced",
+    lastHtml().includes("instead of\n      the Precision Die") || /Follow-Up<\/strong> instead of\s+the Precision Die/.test(lastHtml()));
+  check("Bolt Decisive: the authored Decisive text is on the card, marked announced-only",
+    /<strong>Decisive:<\/strong> the trapping(&#x27;|')s rider State may apply/.test(lastHtml())
+    && lastHtml().includes("Announced only — the GM applies it."));
+
+  // Miss: 2 + 3 + 1 = 6 vs 13. No damage rolled.
+  harness.reset();
+  harness.faces = [2, 1];
+  await active.activateFeat({ actor, feat: bolt });
+  check("Bolt miss: no damage rolled, no feat notes",
+    harness.formulas.join(",") === "1d20,1d6" && lastState().damage.dieResult === null
+    && !lastHtml().includes("kd20-feat-notes"));
+
+  // Spend Action Dice to push a Bolt miss to Decisive: damage + Precision now roll.
+  harness.reset();
+  harness.faces = [10, 1];   // 10 + 3 + 1 = 14 vs AC 22 -> Fail
+  submit = { target: "22", specDieSize: "d6", modifier: 0 };
+  await active.activateFeat({ actor, feat: bolt });
+  const flags = { ...harness.posted.at(-1).flags.kd20 };
+  const message = { getFlag: (sc, k) => flags[k], setFlag: async (sc, k, v) => { flags[k] = v; } };
+  globalThis.fromUuid = async () => actor;
+  harness.formulas = [];
+  harness.faces = [6, 6, 6, 3, 8];  // 3 Action Dice = 18 -> 32 vs 22 (+10 Decisive); d8 3, Precision 8
+  await roll.spendActionDice(message, 3);
+  check("Bolt + 3 Action Dice: the feat's d8 damage and Precision d8 roll on the re-post",
+    harness.formulas.join(",") === "3d6,1d8,1d8" && lastState().damage.precisionResult !== null
+    && lastHtml().includes("re-posted") && lastHtml().includes("rider State may apply"),
+    harness.formulas.join(","));
+  submit = { target: "13", specDieSize: "d6", modifier: 0 };
+
+  // Several targets: one roll, Precision only where Decisive.
+  harness.reset();
+  harness.faces = [15, 4, 6, 8];   // 15 + 3 + 4 = 22: vs AC 10 (+12 Decisive), vs AC 20 (+2 Success)
+  game.user.targets = [
+    { name: "Goblin", document: { uuid: "Token.g" }, actor: { system: { ac: 10 } } },
+    { name: "Ogre", document: { uuid: "Token.o" }, actor: { system: { ac: 20 } } }
+  ];
+  submit = { specDieSize: "d6", modifier: 0 };
+  await active.activateFeat({ actor, feat: bolt });
+  check("Bolt vs 2 targets: per-target tiers; Precision only on the Decisive one (6+3+8=17 vs 9)",
+    lastState().targets.length === 2 && /Goblin[\s\S]*Decisive[\s\S]*17 dmg[\s\S]*Ogre[\s\S]*Success[\s\S]*9 dmg/.test(lastHtml()),
+    lastHtml().match(/kd20-targets[\s\S]{0,900}/)?.[0]);
+  check("Bolt vs 2 targets: the Decisive note names only the Goblin",
+    /<strong>Decisive on Goblin:<\/strong>/.test(lastHtml()));
+  game.user.targets = [];
+  submit = { target: "13", specDieSize: "d6", modifier: 0 };
+
+  // An area attack never rolls a Precision Die, even on a Decisive, even if one is set.
+  harness.reset();
+  harness.faces = [20, 6, 5];
+  await active.activateFeat({ actor, feat: feat("Spray", { ...BOLT,
+    payload: { scope: "area", damage: { enabled: true, die: "d8", stat: "int" } } }) });
+  check("area AC feat: Decisive rolls no Precision Die; Follow-Up text does not mention it",
+    harness.formulas.join(",") === "1d20,1d6,1d8" && lastState().damage.precisionDie === null
+    && lastHtml().includes("Follow-Up") && !lastHtml().includes("Precision"), harness.formulas.join(","));
+
+  // An AC feat with an announced State and no Follow-Up in its Escalation.
+  harness.reset();
+  harness.faces = [12];
+  submit = { target: "13", specDieSize: "", modifier: 0 };
+  await active.activateFeat({ actor, feat: feat("Hamstring", { isActive: true, rollStat: "str", defense: { type: "ac" },
+    payload: { state: { name: "Slow", lever: "permission", effect: "Move or Action, not both", endsWhen: "end of its next turn" } },
+    escalation: { followUp: false } }) });
+  check("AC feat with a State, no damage: hit announces the State; no damage table, no Follow-Up",
+    lastState().damage === null && harness.formulas.join(",") === "1d20"
+    && lastHtml().includes("<strong>Effect:</strong> State: Slow — Move or Action, not both (ends: end of its next turn)")
+    && !lastHtml().includes("kd20-damage") && !lastHtml().includes("Follow-Up"), lastHtml());
+
+  // Smite / Wrath: damage rides a chosen weapon; Wrath costs 1 Action Die and adds a die.
+  const mace = { id: "mace", type: "weapon", ...stubWeapon("Mace", { damageDie: "d6", attackStat: "str", damageStat: "str" }) };
+  const knight = caster([mace]);
+  const wrath = feat("Wrath", { isActive: true, grantsSpecializationDie: true, cost: { actionDice: 1 },
+    defense: { type: "ac" }, payload: { damage: { enabled: true, source: "weapon", extraWeaponDie: true } },
+    escalation: { followUp: true } });
+  harness.reset();
+  harness.faces = [12, 2, 4, 5];   // 12 + str 2 + 2 = 16 vs 13; mace d6 4, bonus d6 5
+  submit = { target: "13", specDieSize: "d6", modifier: 0, weaponId: "mace" };
+  await active.activateFeat({ actor: knight, feat: wrath });
+  s = lastState();
+  check("Wrath: the dialog offers a weapon picker",
+    /<select id="kd20-weapon" name="weaponId">[\s\S]*<option value="mace">Mace<\/option>/.test(dialogHtml));
+  check("Wrath: attacks with the weapon's stat and damage, labelled 'Wrath — Mace'",
+    s.label === "Wrath — Mace" && s.statKey === "str" && s.weaponUuid === "Item.Mace" && s.featUuid === "Item.Wrath");
+  check("Wrath: costs 1 Action Die (3 -> 2) and adds one bonus d6: 4 + 5 + str 2 = 11",
+    knight.system.actionDice.value === 2 && harness.formulas.join(",") === "1d20,1d6,1d6,1d6"
+    && /Bonus d6 \(paid\)/.test(lastHtml()) && /Damage total<\/th>\s*<td>11</.test(lastHtml()), harness.formulas.join(","));
+
+  // Cannot pay: warn, no dialog, nothing rolled or posted.
+  harness.reset();
+  dialogHtml = "";
+  knight.system.actionDice.value = 0;
+  await active.activateFeat({ actor: knight, feat: wrath });
+  check("Wrath with an empty pool: warns, opens no dialog, posts nothing",
+    harness.posted.length === 0 && dialogHtml === "" && /costs 1 Action Die/.test(harness.warnings[0] ?? ""));
+  // Cancelled dialog: nothing paid.
+  harness.reset();
+  knight.system.actionDice.value = 3;
+  submit = null;
+  await active.activateFeat({ actor: knight, feat: wrath });
+  check("cancelling the dialog pays nothing and posts nothing",
+    harness.posted.length === 0 && knight.system.actionDice.value === 3);
+  // A weapon-riding feat with no weapon.
+  harness.reset();
+  await active.activateFeat({ actor: caster(), feat: wrath });
+  check("weapon-riding feat on an actor with no weapon: warns, posts nothing",
+    harness.posted.length === 0 && /has no weapon/.test(harness.warnings[0] ?? ""));
+
+  // A plain weapon attack is unchanged by the refactor (already covered above), and
+  // an old card with no followUpAllowed/extraDie fields still renders the same.
+  const old = { version: 1, kind: "attack", label: "Sword Attack", statKey: "str", statBonus: 2, d20: 20,
+    specDie: null, actionDice: [], target: 10, damage: { die: "d6", statKey: "str", statBonus: 2,
+      precisionDie: "d6", dieResult: 3, precisionResult: 4 } };
+  const oldHtml = compile("../templates/chat/roll-card.hbs")(roll.buildCardContext(old));
+  check("pre-v0.11 attack card: Precision, Follow-Up 'instead of the Precision Die', total 9, clean",
+    /Damage total<\/th>\s*<td>9</.test(oldHtml) && /Follow-Up<\/strong> instead of\s+the Precision Die/.test(oldHtml)
+    && !oldHtml.includes("kd20-feat-notes") && badText(oldHtml).length === 0);
+}
+
+console.log("\n=== v0.11.0 phase 3: checked vs. a Save (the caster-vs-Save contest) ===");
+{
+  const active = await import("../module/dice/active-feat.mjs");
+  const feat = (name, data) => ({ name, uuid: `Item.${name}`, system: new models.feat(data, { parent: null }) });
+  const BLAST = { isActive: true, grantsSpecializationDie: false, rollStat: "int",
+    defense: { type: "save", save: "evade" },
+    payload: { scope: "area", damage: { enabled: true, die: "d6", stat: "int" } },
+    escalation: { precisionDie: "d6", followUp: true, decisive: "the trapping's rider State" } };
+  const RATTLED = { isActive: true, rollStat: "cha", defense: { type: "save", save: "beBrave" },
+    payload: { state: { name: "Rattled", lever: "modifier", value: -3, effect: "on its next action" } },
+    escalation: { axis: "magnitude", decisive: "−5 and it cannot simply ignore you" } };
+  const TAUNT = { isActive: true, rollStat: "cha", cost: { actionDice: 1 }, defense: { type: "save", save: "beBrave" },
+    payload: { state: { name: "Taunted", lever: "permission", effect: "must direct its next action at you",
+      endsWhen: "after its next action" } },
+    escalation: { axis: "duration", decisive: "cannot ignore you for a second round" } };
+
+  const caster = () => { const a = stubActor(); a.system.stats.int.bonus = 3; a.system.stats.cha.bonus = 2; a.items = []; return a; };
+  /** A KD20 target with the given Saves ({key: [statBonus, profile, trained]}) and 3 Action Dice. */
+  const defender = (name, saves) => ({
+    uuid: `Actor.${name}`, name, isOwner: true,
+    system: {
+      stats: { str: { bonus: 0 }, dex: { bonus: 1 }, con: { bonus: 0 }, int: { bonus: 0 }, wis: { bonus: 0 }, cha: { bonus: 0 } },
+      actionDice: { value: 3, refresh: 3 },
+      saves: Object.fromEntries(Object.entries(saves).map(([k, [statBonus, profile, trained]]) =>
+        [k, { stat: "x", statBonus, profile, trained }])),
+      gatewayName: "Warrior"
+    },
+    async update(diff) { this.system.actionDice.value = diff["system.actionDice.value"]; }
+  });
+  const token = (name, actor) => ({ name, document: { uuid: `Token.${name}` }, actor });
+  let dialogHtml = "";
+  let submit = { specDieSize: "", modifier: 0 };
+  foundry.applications.api = { DialogV2: { input: async ({ content }) => { dialogHtml = content; return submit; } } };
+  const htmlAt = i => harness.posted[i].content;
+  const stateAt = i => harness.posted[i].flags.kd20.state;
+  /** A chat-message stub over a posted card, with its own flags. */
+  const messageFor = card => {
+    const flags = { ...card.flags.kd20 };
+    return { flags, getFlag: (sc, k) => flags[k], setFlag: async (sc, k, v) => { flags[k] = v; } };
+  };
+  /** fromUuid over the currently targeted tokens (token uuid -> token document with .actor). */
+  const targetLookup = () => {
+    const map = Object.fromEntries((game.user.targets ?? []).map(t => [t.document.uuid, { actor: t.actor }]));
+    return async uuid => map[uuid] ?? null;
+  };
+  /** Activate a feat, then press the cast card's Roll Saves (Model B), if it posted one. */
+  const castAndRoll = async options => {
+    const lookup = targetLookup();
+    const before = harness.posted.length;
+    await active.activateFeat(options);
+    const card = harness.posted[before];
+    if ( card?.flags.kd20.state.kind !== "cast" ) return null;
+    globalThis.fromUuid = lookup;
+    const message = messageFor(card);
+    await roll.rollCastSaves(message);
+    return message;
+  };
+
+  // Blast at three targets: Goblin fails, Ogre (trained) ties and holds, a Statue has no KD20 Saves.
+  const goblin = defender("Goblin", { evade: [1, 0, false] });
+  const ogre = defender("Ogre", { evade: [0, 0, true] });
+  game.user = { isGM: true, targets: [token("Goblin", goblin), token("Ogre", ogre), token("Statue", null)] };
+  harness.reset();
+  // cast d20 12 + int 3 = 15; damage d6 4 (+3 = 7); Goblin d20 5 + 1 = 6; Ogre d20 14 + trained d6 1 = 15.
+  harness.faces = [12, 4, 5, 14, 1];
+  await castAndRoll({ actor: caster(), feat: feat("Blast", BLAST) });
+  check("Blast: dialog lists the targets and the Evade Save, no DC field",
+    dialogHtml.includes("Evade Save") && dialogHtml.includes("<li>Goblin</li>") && !dialogHtml.includes('name="target"'));
+  check("Blast: rolls cast d20, the d6 damage once, then each KD20 target's Save (trained d6 for the Ogre)",
+    harness.formulas.join(",") === "1d20,1d6,1d20,1d20,1d6", harness.formulas.join(","));
+  check("Blast: three cards — the cast, then a Save card per KD20 target",
+    harness.posted.length === 3 && stateAt(0).kind === "cast" && stateAt(1).kind === "save" && stateAt(2).kind === "save");
+  check("Blast cast card: total 15, Evade vs 15, the remembered targets, who rolls by hand",
+    roll.computeTotal(stateAt(0)) === 15 && /Evade Save<\/strong> against <strong>15/.test(htmlAt(0))
+    && htmlAt(0).includes("Targets: <strong>Goblin, Ogre</strong>") && htmlAt(0).includes("roll by hand: Statue")
+    && JSON.stringify(stateAt(0).cast.targets.map(t => t.tokenUuid)) === '["Token.Goblin","Token.Ogre"]');
+  check("Blast cast card: each failure takes d6 4 + Int 3 = 7; no Precision (area); no tier",
+    /Each failure takes<\/th>\s*<td>7</.test(htmlAt(0)) && !htmlAt(0).includes("Precision")
+    && !htmlAt(0).includes("kd20-tier"));
+  check("Blast cast card (Model B): both a Spend Action Dice and a Roll Saves button",
+    htmlAt(0).includes('data-action="kd20SpendActionDice"') && htmlAt(0).includes('data-action="kd20RollSaves"'));
+  check("Goblin's card: 'Evade Save vs. Blast', target 15, fails — takes 7",
+    stateAt(1).label === "Evade Save vs. Blast" && stateAt(1).target === 15
+    && /<strong>Fails<\/strong>/.test(htmlAt(1)) && htmlAt(1).includes("takes 7 (d6 4, Intelligence +3)"), htmlAt(1));
+  check("Goblin's card: caster's Success, so no Decisive rider; Spend button still offered",
+    htmlAt(1).includes("<strong>Success</strong>") && !htmlAt(1).includes("rider") && htmlAt(1).includes("kd20SpendActionDice"));
+  check("Ogre's card: trained d6 in the breakdown, 15 vs 15 tie holds — no effect",
+    htmlAt(2).includes("Specialization d6") && /<strong>Holds<\/strong>/.test(htmlAt(2)) && !htmlAt(2).includes("takes"));
+  check("Blast cards render with no NaN/undefined/null",
+    [0, 1, 2].every(i => badText(htmlAt(i)).length === 0), [0, 1, 2].map(i => badText(htmlAt(i))).join("|"));
+
+  // The Goblin spends 2 Action Dice on its Save: 6 + 5 + 5 = 16 vs 15 -> now holds.
+  const flags = { ...harness.posted[1].flags.kd20 };
+  const message = { getFlag: (sc, k) => flags[k], setFlag: async (sc, k, v) => { flags[k] = v; } };
+  globalThis.fromUuid = async () => goblin;
+  harness.formulas = [];
+  harness.faces = [5, 5];
+  await roll.spendActionDice(message, 2);
+  check("defender spends 2 Action Dice on its Save: re-posted card now Holds, pool 3 -> 1",
+    /<strong>Holds<\/strong>/.test(lastHtml()) && lastHtml().includes("re-posted") && goblin.system.actionDice.value === 1
+    && harness.formulas.join(",") === "2d6", harness.formulas.join(","));
+
+  // Model B: the caster pumps the cast with Action Dice, THEN rolls Saves against the final total.
+  {
+    const pumped = defender("Goblin", { evade: [1, 0, false] });
+    game.user.targets = [token("Goblin", pumped)];
+    const lookup = targetLookup();
+    const mage = caster();
+    harness.reset();
+    harness.faces = [6, 4];          // cast 6 + 3 = 9; damage d6 4
+    await active.activateFeat({ actor: mage, feat: feat("Blast", BLAST) });
+    check("Model B: activating posts ONLY the cast card — no Save rolled yet",
+      harness.posted.length === 1 && harness.formulas.join(",") === "1d20,1d6", harness.formulas.join(","));
+    const castMsg = messageFor(harness.posted[0]);
+    globalThis.fromUuid = async () => mage;
+    harness.faces = [6, 5];          // 2 Action Dice: 9 + 11 = 20
+    await roll.spendActionDice(castMsg, 2);
+    check("Model B: caster spends 2 Action Dice on the cast — re-posted cast card, total 20, pool 3 -> 1, old card superseded",
+      harness.posted.length === 2 && stateAt(1).kind === "cast" && roll.computeTotal(stateAt(1)) === 20
+      && mage.system.actionDice.value === 1 && castMsg.flags.superseded === true
+      && htmlAt(1).includes("re-posted") && htmlAt(1).includes('data-action="kd20RollSaves"'));
+    check("Model B: the re-posted cast keeps the damage (not re-rolled) and the targets",
+      harness.formulas.join(",") === "1d20,1d6,2d6" && stateAt(1).damage.dieResult === 4
+      && stateAt(1).cast.targets[0].name === "Goblin", harness.formulas.join(","));
+    // The superseded card's Roll Saves does nothing.
+    globalThis.fromUuid = lookup;
+    await roll.rollCastSaves(castMsg);
+    check("Model B: Roll Saves on the superseded card does nothing", harness.posted.length === 2);
+    // Roll Saves on the newest card: the Goblin resists 20, not 9.
+    const finalMsg = messageFor(harness.posted[1]);
+    harness.faces = [12];            // Goblin 12 + 1 = 13 — would hold vs 9, fails vs 20
+    await roll.rollCastSaves(finalMsg);
+    check("Model B: Roll Saves rolls the Goblin's Evade vs the boosted 20 — 13 fails, takes 7",
+      harness.posted.length === 3 && stateAt(2).target === 20 && /<strong>Fails<\/strong>/.test(htmlAt(2))
+      && htmlAt(2).includes("takes 7"), htmlAt(2));
+    check("Model B: the cast card is closed once Saves are rolled", finalMsg.flags.savesRolled === true);
+    await roll.rollCastSaves(finalMsg);
+    check("Model B: pressing Roll Saves again rolls nothing more", harness.posted.length === 3);
+    globalThis.fromUuid = async () => mage;
+    harness.warnings = [];
+    await roll.spendActionDice(finalMsg, 1);
+    check("Model B: spending on a closed cast card is refused, pool unchanged",
+      harness.posted.length === 3 && mage.system.actionDice.value === 1
+      && /already rolled their Saves/.test(harness.warnings[0] ?? ""));
+    // A target that has vanished: warn, roll the rest.
+    game.user.targets = [token("Ghost", defender("Ghost", { evade: [0, 0, false] }))];
+    harness.reset();
+    harness.faces = [10, 3];
+    await active.activateFeat({ actor: caster(), feat: feat("Blast", BLAST) });
+    globalThis.fromUuid = async () => null;
+    await roll.rollCastSaves(messageFor(harness.posted[0]));
+    check("Model B: a target no longer found is skipped with a 'roll by hand' warning",
+      harness.posted.length === 1 && /Ghost can no longer be found/.test(harness.warnings[0] ?? ""));
+
+    // The chat hook: which cast-card buttons each viewer gets.
+    const el = () => ({ removed: false, listeners: {}, remove() { this.removed = true; },
+      addEventListener(t, f) { this.listeners[t] = f; }, setAttribute() {}, removeAttribute() {},
+      append(n) { this.appended = n; } });
+    globalThis.document ??= { createElement: () => ({}) };
+    const render = ({ owner = true, superseded = false, savesRolled = false, pool = 2 } = {}) => {
+      const parts = { spend: el(), rollSaves: el(), pending: el(), cast: el() };
+      const html = { querySelectorAll: () => [], querySelector: sel => ({
+        "[data-action='kd20SpendActionDice']": parts.spend, "[data-action='kd20RollSaves']": parts.rollSaves,
+        ".kd20-cast-pending": parts.pending, ".kd20-cast": parts.cast })[sel] ?? null };
+      const flags = { state: { kind: "cast", actorUuid: "Actor.m" }, superseded, savesRolled };
+      globalThis.fromUuidSync = () => ({ isOwner: owner, system: { actionDice: { value: pool } } });
+      roll.onRenderChatCard({ getFlag: (sc, k) => flags[k] }, html);
+      return parts;
+    };
+    let p = render();
+    check("chat hook, open cast card: owner keeps Spend and Roll Saves, both wired",
+      !p.spend.removed && !p.rollSaves.removed && p.spend.listeners.click && p.rollSaves.listeners.click
+      && !p.pending.removed && !p.cast.appended);
+    p = render({ pool: 0 });
+    check("chat hook, empty pool: Spend removed, Roll Saves kept", p.spend.removed && !p.rollSaves.removed);
+    p = render({ savesRolled: true });
+    check("chat hook, Saves rolled: both buttons removed, pending hint removed, 'Saves rolled' note added",
+      p.spend.removed && p.rollSaves.removed && p.pending.removed && /Saves rolled/.test(p.cast.appended?.textContent ?? ""));
+    p = render({ superseded: true });
+    check("chat hook, superseded cast card: both buttons and the hint removed",
+      p.spend.removed && p.rollSaves.removed && p.pending.removed);
+    p = render({ owner: false });
+    check("chat hook, a viewer who does not own the caster: no buttons", p.spend.removed && p.rollSaves.removed);
+  }
+
+  // Decisive cast: the rider is announced only for a target beaten by 10+.
+  game.user.targets = [token("Goblin", defender("Goblin", { evade: [1, 0, false] }))];
+  harness.reset();
+  harness.faces = [20, 2, 3];      // cast 23; damage 2 + 3 = 5; Goblin 3 + 1 = 4 -> beaten by 19
+  await castAndRoll({ actor: caster(), feat: feat("Blast", BLAST) });
+  check("Blast beaten by 19: caster's Decisive, takes 5 (no Precision — area), rider announced",
+    htmlAt(1).includes("<strong>Decisive</strong>") && htmlAt(1).includes("takes 5 (d6 2, Intelligence +3)")
+    && /<strong>Decisive:<\/strong> the trapping(&#x27;|')s rider State/.test(htmlAt(1)), htmlAt(1));
+
+  // Rattled: Success -> −3; Decisive -> authored text; Supreme with no text of its own -> Decisive + rider.
+  const mark = () => defender("Bandit", { beBrave: [0, -3, false] });
+  for ( const [d20, saveD20, want] of [[10, 8, "success"], [15, 3, "decisive"], [20, 1, "supreme"]] ) {
+    game.user.targets = [token("Bandit", mark())];
+    harness.reset();
+    harness.faces = [d20, saveD20];    // cast d20 + cha 2; Bandit d20 - 3
+    await castAndRoll({ actor: caster(), feat: feat("Rattled", RATTLED) });
+    const html = htmlAt(1);
+    const effect = html.includes("<strong>Effect:</strong> State: Rattled — −3; on its next action");
+    if ( want === "success" ) check("Rattled Success: −3 announced, no Decisive text", effect && !html.includes("−5"), html);
+    if ( want === "decisive" ) check("Rattled Decisive: −3 and the authored '−5 and it cannot simply ignore you'",
+      effect && html.includes("<strong>Decisive:</strong> −5 and it cannot simply ignore you"), html);
+    if ( want === "supreme" ) check("Rattled Supreme (no Supreme text): Decisive text plus a rider (GM's call)",
+      effect && html.includes("<strong>Supreme:</strong> −5 and it cannot simply ignore you, plus a rider (GM"), html);
+  }
+  check("Rattled rolls no damage dice", harness.formulas.join(",") === "1d20,1d20", harness.formulas.join(","));
+
+  // Taunt: costs 1 Action Die; a failed Be Brave announces the Permission.
+  const guardian = caster();
+  game.user.targets = [token("Orc", defender("Orc", { beBrave: [0, 0, false] }))];
+  harness.reset();
+  harness.faces = [14, 4];
+  await castAndRoll({ actor: guardian, feat: feat("Taunt", TAUNT) });
+  check("Taunt: costs 1 Action Die (3 -> 2)", guardian.system.actionDice.value === 2);
+  check("Taunt: failed Be Brave announces 'must direct its next action at you', ends after its next action",
+    htmlAt(1).includes("State: Taunted — must direct its next action at you (ends: after its next action)"), htmlAt(1));
+
+  // No targets: the cast card alone, telling defenders to roll by hand.
+  game.user.targets = [];
+  harness.reset();
+  harness.faces = [11];
+  await castAndRoll({ actor: caster(), feat: feat("Rattled", RATTLED) });
+  check("Rattled with no targets: one cast card, 'roll the Save by hand' note",
+    harness.posted.length === 1 && htmlAt(0).includes("No targets — each defender rolls the Save by hand"));
+
+  // No Save chosen: warn, nothing posted.
+  harness.reset();
+  await castAndRoll({ actor: caster(), feat: feat("Muddle", { ...RATTLED, defense: { type: "save", save: "" } }) });
+  check("Save feat with no Save chosen: warns and posts nothing",
+    harness.posted.length === 0 && /no Save is chosen/.test(harness.warnings[0] ?? ""));
+
+  // A single-target Save feat with damage: Precision is rolled with the damage and counts only at 10+.
+  const SEAR = { isActive: true, rollStat: "int", defense: { type: "save", save: "endure" },
+    payload: { damage: { enabled: true, die: "d8", stat: "int" } }, escalation: { precisionDie: "d8" } };
+  for ( const [saveD20, want] of [[10, 6], [2, 12]] ) {
+    game.user.targets = [token("Troll", defender("Troll", { endure: [0, 0, false] }))];
+    harness.reset();
+    harness.faces = [16, 3, 6, saveD20];   // cast 19; d8 3 (+3 = 6); Precision 6
+    await castAndRoll({ actor: caster(), feat: feat("Sear", SEAR) });
+    check(`single-target Save feat, Troll saves ${saveD20} vs 19: takes ${want}`,
+      htmlAt(1).includes(`takes ${want} (`), htmlAt(1));
+  }
+  check("single-target Save feat: cast card shows the conditional Precision row",
+    htmlAt(0).includes("+ Precision d8 (beaten by 10+ only)"));
+
+  // Checked vs. a static DC: the DC is pre-filled; Success applies the payload.
+  const SHRUG = { isActive: true, rollStat: "con", defense: { type: "dc", dc: 12 },
+    payload: { state: { name: "Steadied", lever: "permission", effect: "end one Modifier-State on yourself" } } };
+  submit = { target: "12", specDieSize: "", modifier: 0 };
+  harness.reset();
+  harness.faces = [11];
+  await castAndRoll({ actor: caster(), feat: feat("Shrug It Off", SHRUG) });
+  check("DC feat: dialog pre-fills the DC 12",
+    /name="target" step="1" value="12"/.test(dialogHtml), dialogHtml.match(/<input id="kd20-target"[^>]*>/)?.[0]);
+  check("DC feat: 11 + con 0 = 11 vs DC 12 -> Fail, no effect announced",
+    lastState().target === 12 && /kd20-tier-fail/.test(lastHtml()) && !lastHtml().includes("Steadied"));
+  harness.reset();
+  harness.faces = [15];
+  await castAndRoll({ actor: caster(), feat: feat("Shrug It Off", SHRUG) });
+  check("DC feat: 15 vs DC 12 -> Success, the State announced, card titled by the feat",
+    lastState().label === "Shrug It Off" && lastHtml().includes("State: Steadied — end one Modifier-State on yourself"));
+}
+
+console.log("\n=== v0.11.0 phase 4: unchecked / self-effects, costs, once per combat ===");
+{
+  const active = await import("../module/dice/active-feat.mjs");
+  /** A feat item stub with real flags, so once-per-combat can be recorded. */
+  const feat = (name, data) => {
+    const flags = {};
+    return { name, uuid: `Item.${name}`, system: new models.feat(data, { parent: null }), flags,
+      getFlag: (sc, k) => flags[k], async setFlag(sc, k, v) { flags[k] = v; } };
+  };
+  const RUSH = { isActive: true, rollMode: "unchecked", amountDie: "actionDie",
+    trigger: "Once per combat scene, as the adrenaline hits.",
+    cost: { actionDice: 1, oncePerCombat: true }, defense: { type: "self" }, payload: { heal: { enabled: true } } };
+  const WARD = { isActive: true, rollMode: "unchecked", cost: { actionDice: 1 }, defense: { type: "self" },
+    payload: { modifier: { value: -3, appliesTo: "on the attacker's roll, or +3 to an ally's Save against the effect" } } };
+  /** A character with HP and an Action Dice pool. */
+  const warrior = (hp = 10, pool = 3) => {
+    const a = stubActor();
+    a.name = "Warrior";
+    a.system.actionDice.value = pool;
+    a.system.hp = { value: hp, max: 19 };
+    a.update = async function(diff) {
+      if ( "system.actionDice.value" in diff ) this.system.actionDice.value = diff["system.actionDice.value"];
+      if ( "system.hp.value" in diff ) this.system.hp.value = diff["system.hp.value"];
+    };
+    return a;
+  };
+  let confirmHtml = "";
+  let confirmAnswer = true;
+  foundry.applications.api = { DialogV2: {
+    input: async () => ({}),
+    confirm: async ({ content }) => { confirmHtml = content; return confirmAnswer; }
+  } };
+  game.user = { isGM: true, targets: [] };
+  game.combat = null;
+
+  check("Adrenaline Rush's real Action Die cost is 1; an amount-die feat with cost 0 still spends 1",
+    feat("R", RUSH).system.actionDieCost === 1
+    && feat("R0", { ...RUSH, cost: { actionDice: 0 } }).system.actionDieCost === 1
+    && feat("W", WARD).system.actionDieCost === 1 && feat("B", { isActive: true }).system.actionDieCost === 0);
+
+  // Out of combat: spend 1 Action Die, heal its roll.
+  const w = warrior(10);
+  const rush = feat("Adrenaline Rush", RUSH);
+  harness.reset();
+  harness.faces = [4];
+  await active.activateFeat({ actor: w, feat: rush });
+  check("Adrenaline Rush: asks first ('spend 1 Action Die')",
+    confirmHtml.includes("Adrenaline Rush") && confirmHtml.includes("spend 1 Action Die"), confirmHtml);
+  check("Adrenaline Rush: no d20 — rolls only the spent Action Die (1d6)",
+    harness.formulas.join(",") === "1d6", harness.formulas.join(","));
+  check("Adrenaline Rush: pool 3 -> 2, HP 10 -> 14",
+    w.system.actionDice.value === 2 && w.system.hp.value === 14);
+  check("Adrenaline Rush card: heal 4 from the spent die, HP 10 → 14 / 19, cost line",
+    lastHtml().includes("4 HP (Spent Action Die (d6) 4)") && lastHtml().includes("10 → 14 / 19")
+    && lastHtml().includes("Spent 1 Action Die · once per combat"), lastHtml());
+  check("Adrenaline Rush card: no tier, no Spend button, says unchecked; renders clean",
+    !lastHtml().includes("kd20-tier") && !lastHtml().includes("kd20SpendActionDice")
+    && lastHtml().includes("Unchecked — no d20, no tier") && badText(lastHtml()).length === 0, badText(lastHtml()).join(","));
+  check("Adrenaline Rush out of combat: nothing recorded (no combat to lock to)", rush.flags.usedInCombat === undefined);
+
+  // The heal never exceeds max HP.
+  const hurt = warrior(17);
+  harness.reset();
+  harness.faces = [6];
+  await active.activateFeat({ actor: hurt, feat: feat("Adrenaline Rush", RUSH) });
+  check("Adrenaline Rush at 17/19 rolling 6: heals to 19 (capped), card shows 17 → 19 / 19",
+    hurt.system.hp.value === 19 && lastHtml().includes("17 → 19 / 19"));
+
+  // In combat: once only; a new combat lifts the lock.
+  game.combat = { id: "combat1" };
+  const fighter = warrior(5);
+  const rush2 = feat("Adrenaline Rush", RUSH);
+  harness.reset();
+  harness.faces = [3];
+  await active.activateFeat({ actor: fighter, feat: rush2 });
+  check("in combat, first use: heals, records the combat on the feat",
+    fighter.system.hp.value === 8 && rush2.flags.usedInCombat === "combat1" && harness.posted.length === 1);
+  check("the sheet helper sees it as used this combat", active.usedThisCombat(rush2) === true);
+  harness.reset();
+  await active.activateFeat({ actor: fighter, feat: rush2 });
+  check("in combat, second use: warns, posts nothing, spends nothing",
+    harness.posted.length === 0 && fighter.system.actionDice.value === 2 && fighter.system.hp.value === 8
+    && /once per combat and has already been used/.test(harness.warnings[0] ?? ""));
+  game.combat = { id: "combat2" };
+  check("a new combat: no longer used", active.usedThisCombat(rush2) === false);
+  harness.reset();
+  harness.faces = [2];
+  await active.activateFeat({ actor: fighter, feat: rush2 });
+  check("a new combat: usable again, re-locked to the new combat",
+    harness.posted.length === 1 && fighter.system.hp.value === 10 && rush2.flags.usedInCombat === "combat2");
+  game.combat = null;
+  check("no combat running: never 'used'", active.usedThisCombat(rush2) === false);
+
+  // Cancel the confirm: nothing happens.
+  const calm = warrior(10);
+  confirmAnswer = false;
+  harness.reset();
+  await active.activateFeat({ actor: calm, feat: feat("Adrenaline Rush", RUSH) });
+  check("cancelling the confirm: nothing spent, healed, rolled or posted",
+    harness.posted.length === 0 && harness.formulas.length === 0 && calm.system.actionDice.value === 3 && calm.system.hp.value === 10);
+  confirmAnswer = true;
+
+  // An empty pool.
+  const spent = warrior(10, 0);
+  harness.reset();
+  confirmHtml = "";
+  await active.activateFeat({ actor: spent, feat: feat("Adrenaline Rush", RUSH) });
+  check("empty pool: warns, no confirm, nothing posted",
+    harness.posted.length === 0 && confirmHtml === "" && /costs 1 Action Die/.test(harness.warnings[0] ?? ""));
+
+  // Ward: an unchecked feat that only announces a Modifier.
+  const adept = warrior(10);
+  harness.reset();
+  await active.activateFeat({ actor: adept, feat: feat("Ward", WARD) });
+  check("Ward: spends 1 Action Die, rolls nothing, HP untouched",
+    adept.system.actionDice.value === 2 && harness.formulas.length === 0 && adept.system.hp.value === 10);
+  check("Ward card: the Modifier announced, no HP row",
+    lastHtml().includes("<strong>Effect:</strong> Modifier: −3 on the attacker")
+    && lastHtml().includes("Announced only — the GM applies it.") && !lastHtml().includes("→"), lastHtml());
+
+  // Once per combat holds for a CHECKED feat too.
+  game.combat = { id: "combat3" };
+  const once = feat("Last Stand", { isActive: true, rollStat: "str", cost: { oncePerCombat: true }, defense: { type: "dc", dc: 10 } });
+  foundry.applications.api.DialogV2.input = async () => ({ target: "10", specDieSize: "", modifier: 0 });
+  harness.reset();
+  harness.faces = [12];
+  await active.activateFeat({ actor: warrior(), feat: once });
+  harness.faces = [12];
+  await active.activateFeat({ actor: warrior(), feat: once });
+  check("a checked once-per-combat feat: first use rolls, second is refused",
+    harness.posted.length === 1 && /already been used/.test(harness.warnings[0] ?? ""));
+  game.combat = null;
+}
+
+console.log("\n=== v0.11.0 phase 5: seeded active feats ===");
+{
+  const active = await import("../module/dice/active-feat.mjs");
+  const { CONTENT_VERSION } = await import("../module/seed-content.mjs");
+  check("CONTENT_VERSION bumped to 11 (so worlds reseed the slots)", CONTENT_VERSION === "11", CONTENT_VERSION);
+
+  // Every key written in the seed — at any depth — must survive cleaning, so a
+  // misspelt slot field cannot be silently dropped.
+  const leafPaths = (obj, prefix = "") => Object.entries(obj ?? {}).flatMap(([k, v]) =>
+    (v && (typeof v === "object") && !Array.isArray(v)) ? leafPaths(v, `${prefix}${k}.`) : [`${prefix}${k}`]);
+  const dropped = [];
+  for ( const entries of Object.values(PACK_CONTENT) ) for ( const e of entries ) {
+    const cleaned = schemas[e.type].clean(utils.deepClone(e.system));
+    for ( const path of leafPaths(e.system) ) {
+      if ( utils.getProperty(cleaned, path) === undefined ) dropped.push(`${e.name}: ${path}`);
+    }
+  }
+  check("no seeded field is dropped by the schema, at any depth", dropped.length === 0, dropped.join("; "));
+
+  const seeded = Object.fromEntries(PACK_CONTENT["kd20.feats"].map(e =>
+    [e.name, { name: e.name, uuid: `Compendium.${e.name}`, system: new models.feat(e.system, { parent: null }),
+      flags: {}, getFlag(sc, k) { return this.flags[k]; }, async setFlag(sc, k, v) { this.flags[k] = v; } }]));
+  const ACTIVE = ["Adrenaline Rush", "Bolt", "Blast", "Ward", "Taunt", "Guardian's Reach", "Rattled",
+    "Smite", "Wrath of the Unbroken Blade"];
+  const activeNames = Object.values(seeded).filter(f => f.system.isActive).map(f => f.name).sort();
+  check("exactly the authored active feats are active", JSON.stringify(activeNames) === JSON.stringify([...ACTIVE].sort()),
+    activeNames.join(", "));
+  check("Crowd Control and Weapon Master stay descriptive (no button)",
+    !seeded["Crowd Control"].system.isActive && !seeded["Weapon Master"]?.system.isActive);
+
+  const d = name => active.describeActiveFeat(seeded[name].system);
+  const s = name => seeded[name].system;
+  check("seeded Bolt: Attack · d20 + Intelligence + Spec · AC · d8 + Intelligence · Precision d8, Follow-Up",
+    s("Bolt").activateLabel === "Attack" && d("Bolt").roll === "Checked — d20 + Intelligence + Specialization Die"
+    && d("Bolt").opposed === "the target's AC" && d("Bolt").payload[0] === "Damage: d8 + Intelligence"
+    && s("Bolt").escalation.precisionDie === "d8" && s("Bolt").escalation.followUp);
+  check("seeded Blast: d20 + Intelligence (no Spec) · Evade · d6 + Intelligence · area · no Precision",
+    d("Blast").roll === "Checked — d20 + Intelligence" && d("Blast").opposed === "the target's Evade Save"
+    && d("Blast").payload[0] === "Damage: d6 + Intelligence" && s("Blast").payload.scope === "area"
+    && !s("Blast").escalation.precisionDie && /rider State/.test(s("Blast").escalation.decisive));
+  check("seeded Rattled: d20 + Charisma · Be Brave · Modifier-State −3 · magnitude, −5 on Decisive, no cost",
+    d("Rattled").roll === "Checked — d20 + Charisma" && d("Rattled").opposed === "the target's Be Brave Save"
+    && d("Rattled").payload[0] === "State: Rattled — −3; on its next action" && s("Rattled").escalation.axis === "magnitude"
+    && /^−5/.test(s("Rattled").escalation.decisive) && s("Rattled").actionDieCost === 0);
+  check("seeded Taunt: 1 Action Die · d20 + Charisma · Be Brave · Permission 'must direct its next action at you' · duration",
+    s("Taunt").actionDieCost === 1 && d("Taunt").opposed === "the target's Be Brave Save"
+    && s("Taunt").payload.state.lever === "permission" && /must direct its next action at you/.test(d("Taunt").payload[0])
+    && s("Taunt").escalation.axis === "duration" && /second round/.test(s("Taunt").escalation.decisive));
+  check("seeded Adrenaline Rush: unchecked · Action Die amount · 1 AD, once per combat · self heal",
+    d("Adrenaline Rush").unchecked && s("Adrenaline Rush").amountDie === "actionDie"
+    && s("Adrenaline Rush").actionDieCost === 1 && s("Adrenaline Rush").cost.oncePerCombat
+    && s("Adrenaline Rush").payload.heal.enabled && d("Adrenaline Rush").opposed === "nothing — self");
+  check("seeded Ward: unchecked · 1 AD · Modifier −3 announced",
+    d("Ward").unchecked && s("Ward").actionDieCost === 1 && /^Modifier: −3 on the attacker/.test(d("Ward").payload[0]));
+  check("seeded Guardian's Reach: unchecked · 1 AD · free Evade Save announced",
+    d("Guardian's Reach").unchecked && s("Guardian's Reach").actionDieCost === 1
+    && /free Evade Save/.test(d("Guardian's Reach").payload[0]));
+  check("seeded Smite: Devotion (Kael), 25 XP, Attack with the Spec Die, damage from a weapon, riders announced",
+    s("Smite").deity === "Kael" && s("Smite").costXp === 25 && s("Smite").activateLabel === "Attack"
+    && s("Smite").grantsSpecializationDie && s("Smite").payload.damage.source === "weapon"
+    && /Prone/.test(s("Smite").escalation.decisive) && /unable to flee/.test(s("Smite").escalation.supreme));
+  check("seeded Wrath: Devotion (Kael), 30 XP, 1 AD, weapon damage + one extra weapon die",
+    s("Wrath of the Unbroken Blade").deity === "Kael" && s("Wrath of the Unbroken Blade").costXp === 30
+    && s("Wrath of the Unbroken Blade").actionDieCost === 1
+    && s("Wrath of the Unbroken Blade").payload.damage.extraWeaponDie);
+
+  // The seeded feats activate end to end.
+  let submit = { target: "13", specDieSize: "d6", modifier: 0 };
+  foundry.applications.api = { DialogV2: { input: async () => submit, confirm: async () => true } };
+  const hero = () => {
+    const a = stubActor();
+    a.system.stats.int.bonus = 3; a.system.stats.cha.bonus = 2;
+    a.system.hp = { value: 10, max: 19 };
+    a.items = [];
+    a.update = async function(diff) {
+      if ( "system.actionDice.value" in diff ) this.system.actionDice.value = diff["system.actionDice.value"];
+      if ( "system.hp.value" in diff ) this.system.hp.value = diff["system.hp.value"];
+    };
+    return a;
+  };
+  game.user = { isGM: true, targets: [] };
+  game.combat = null;
+
+  harness.reset();
+  harness.faces = [20, 6, 5, 7];
+  await active.activateFeat({ actor: hero(), feat: seeded.Bolt });
+  check("seeded Bolt fires: 1d20, 1d6, 1d8, Precision 1d8 on a Decisive; 5 + 3 + 7 = 15",
+    harness.formulas.join(",") === "1d20,1d6,1d8,1d8" && /Damage total<\/th>\s*<td>15</.test(lastHtml()),
+    harness.formulas.join(","));
+
+  const foe = { uuid: "Actor.Foe", name: "Foe", isOwner: true, system: {
+    stats: { str: { bonus: 0 }, dex: { bonus: 0 }, con: { bonus: 0 }, int: { bonus: 0 }, wis: { bonus: 0 }, cha: { bonus: 0 } },
+    actionDice: { value: 0, refresh: 0 },
+    saves: { evade: { stat: "dex", statBonus: 0, profile: 0, trained: false },
+      beBrave: { stat: "cha", statBonus: 0, profile: 0, trained: false } }, gatewayName: "Warrior" } };
+  game.user.targets = [{ name: "Foe", document: { uuid: "Token.Foe" }, actor: foe }];
+  globalThis.fromUuid = async uuid => (uuid === "Token.Foe" ? { actor: foe } : null);
+  const rollSavesOn = async card => {
+    const flags = { ...card.flags.kd20 };
+    await roll.rollCastSaves({ getFlag: (sc, k) => flags[k], setFlag: async (sc, k, v) => { flags[k] = v; } });
+  };
+  for ( const [name, faces, want] of [
+    ["Blast", [15, 4, 3], ["Evade Save vs. Blast", "takes 7 (d6 4, Intelligence +3)", "rider State"]],
+    ["Rattled", [15, 3], ["Be Brave Save vs. Rattled", "State: Rattled — −3; on its next action", "−5 instead"]],
+    ["Taunt", [15, 3], ["Be Brave Save vs. Taunt", "must direct its next action at you", "second round"]]
+  ] ) {
+    harness.reset();
+    harness.faces = faces;
+    submit = { specDieSize: "", modifier: 0 };
+    await active.activateFeat({ actor: hero(), feat: seeded[name] });
+    await rollSavesOn(harness.posted[0]);
+    const save = harness.posted[1]?.content ?? "";
+    check(`seeded ${name}: cast, Roll Saves, the Foe fails — ${want.join(" / ")}`,
+      want.every(w => save.replace(/&#x27;/g, "'").includes(w)), save);
+  }
+  game.user.targets = [];
+
+  harness.reset();
+  harness.faces = [5];
+  const rusher = hero();
+  await active.activateFeat({ actor: rusher, feat: seeded["Adrenaline Rush"] });
+  check("seeded Adrenaline Rush: spends 1, heals 5 (10 -> 15), no d20",
+    rusher.system.hp.value === 15 && rusher.system.actionDice.value === 2 && harness.formulas.join(",") === "1d6");
+
+  harness.reset();
+  const ward = hero();
+  await active.activateFeat({ actor: ward, feat: seeded.Ward });
+  check("seeded Ward: spends 1, announces −3, rolls nothing",
+    ward.system.actionDice.value === 2 && harness.formulas.length === 0 && lastHtml().includes("Modifier: −3"));
+
+  const mace = { id: "mace", type: "weapon", ...stubWeapon("Mace", { damageDie: "d6", attackStat: "str", damageStat: "str" }) };
+  const paladin = hero();
+  paladin.items = Object.assign([mace], { get: id => (id === "mace" ? mace : undefined) });
+  submit = { target: "13", specDieSize: "d6", modifier: 0, weaponId: "mace" };
+  harness.reset();
+  harness.faces = [12, 2, 4];
+  await active.activateFeat({ actor: paladin, feat: seeded.Smite });
+  check("seeded Smite: an attack with the chosen Mace, str, d6 Spec, no Action Die spent",
+    lastState().label === "Smite — Mace" && lastState().statKey === "str" && lastState().specDie === 2
+    && paladin.system.actionDice.value === 3 && harness.formulas.join(",") === "1d20,1d6,1d6", harness.formulas.join(","));
+  harness.reset();
+  harness.faces = [12, 2, 4, 5];
+  await active.activateFeat({ actor: paladin, feat: seeded["Wrath of the Unbroken Blade"] });
+  check("seeded Wrath: spends 1 Action Die and adds the bonus weapon die: 4 + 5 + str 2 = 11",
+    paladin.system.actionDice.value === 2 && /Damage total<\/th>\s*<td>11</.test(lastHtml()));
 }
 
 /* -------------------------------------------- */

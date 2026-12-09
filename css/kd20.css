@@ -532,3 +532,39 @@
 .kd20-save .computed {
   cursor: help;
 }
+
+/* -------------------------------------------- */
+/*  Active feats (core rules v0.47)             */
+/* -------------------------------------------- */
+
+/* The five slot headings inside the feat sheet's Active Feat section. */
+.kd20-active-feat h3 {
+  margin: 0.6rem 0 0.2rem;
+  font-size: 0.8rem;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* The payload's scope line on the active-feat chat card. */
+.kd20-feat-scope {
+  font-size: 0.75em;
+  opacity: 0.75;
+}
+
+/* An active feat's announced States / Modifiers on the roll card (GM applies them). */
+.kd20-feat-notes {
+  margin: 0.3rem 0 0;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.75rem;
+  border-left: 3px solid #5b6ea8;
+  background: rgba(91, 110, 168, 0.12);
+}
+
+.kd20-feat-notes p {
+  margin: 0 0 0.2rem;
+}
+
+/* A once-per-combat feat already used in the running combat. */
+.kd20-item-roll.kd20-used {
+  opacity: 0.55;
+  font-style: italic;
+}

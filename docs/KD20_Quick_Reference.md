@@ -1,5 +1,5 @@
 # KD20 — Quick Reference
-**Version: v0.45 — 2026-12-08** *(companion to Core Rules v0.45; 🧪 PLAYTEST: die-step Convergence + Master Feat. Saves-as-Component: seven named Saves + Trained Save)*
+**Version: v0.46 — 2026-12-09** *(companion to Core Rules v0.46; 🧪 PLAYTEST: die-step Convergence + Master Feat. Saves-as-Component: seven named Saves + Trained Save; symmetric/asymmetric contests)*
 
 *Rules as they currently stand. Facts only.*
 
@@ -174,6 +174,7 @@ Each round: **1 Move + 1 Action.**
 - **Yes → contest** (both roll): grapple/shove vs. **Stand Firm**; sneaking past a guard who's *actively searching* = Stealth vs. Perception.
 - **No → roll vs. their static number**: sneaking past an *unaware* guard = Stealth vs. static Perception (10 + wis).
 - A Save *is* a contest (attacker's total vs. your Save roll). **AC is the one always-static defense.**
+- **Which does the defender roll? Symmetric vs. asymmetric.** **Asymmetric** = one acts on the other, who resists → roll a **Save** (shove → Stand Firm; fear → Be Brave). Nearly all combat. **Symmetric** = both do the *same act* → **both roll their own stat + Spec Die** (footrace = Athletics vs. Athletics; grab the one sword = Acrobatics vs. Acrobatics; search vs. hide = Perception vs. Stealth). Tell: a **Save name** on the defender's side = asymmetric; **same action back** = symmetric. *(Fitting Save lives inside asymmetric — swaps Save-for-Save, never Save-to-capability.)*
 - **Action Dice boost a Save roll** like any roll (Parry/Ward aid it). Gateway Save profile: 2 Solid (+3) / 1 Minor (+1) / 1 Solid-hindrance (−3) / 3 none, across the seven Saves. **AC isn't in the profile — boost it via a cluster feat.**
 - **Trained Save feat** (universal, 20 XP, once per Save) adds a **Specialization Die** on a chosen Save — breadth, not flat height (the old Hardened Save is retired, so feats never sell roll-height anymore). The die steps d6→d12 like any other. Training your gateway's −3 is a fiction-gated character arc (sim: −3+d6 patches the hole without catching an untrained +3). *(Deferred: a **Steadfast** feat floors the Trained die at 4.)*
 - **AC feats** (how a calling gets hard to hit — AC isn't in the profile): **Armour Training** (+1 AC from worn armour, max +2, needs armour > light; 30/40 XP) *or* **Unarmored Defense** (while light/no armour, AC = `10 + dex + gateway's themed stat` — Monk wis · Rogue/Swashbuckler cha · Barbarian con; 30 XP). Mutually exclusive (armour vs. its absence). **AC soft cap ~20** — a GM-upheld band target, not a hard rule.
@@ -294,4 +295,4 @@ Centered at **0 = human**. **Additive, upward only:** sizes **above** human add 
 
 ---
 
-*Companion to KD20 Core Rules v0.45. Provisional values flagged TBD.*
+*Companion to KD20 Core Rules v0.46. Provisional values flagged TBD.*

@@ -1,5 +1,5 @@
 # KD20 — Feats & Gateways
-**Version: v0.45 — 2026-12-08** *(companion to Core Rules v0.45; 🧪 PLAYTEST: die-step Master Feat, 30 XP. Saves-as-Component: seven named Saves, re-keyed profiles, Hardened Save → Trained Save)*
+**Version: v0.46 — 2026-12-09** *(companion to Core Rules v0.47; 🧪 PLAYTEST: die-step Master Feat, 30 XP. Saves-as-Component: seven named Saves, re-keyed profiles, Hardened Save → Trained Save. v0.46 adds a pointer to the five-slot Active-Feat anatomy — active feats are authored in that shape.)*
 
 *The capability content layer. Cluster feats are the narrow d6-on-trigger capabilities of the KD20 Capabilities system; a **gateway** is an identity (calling, profession, culture) that opens a curated menu of them. Feats are authored **once** in the Feat Library and referenced by every gateway that offers them — so overlapping gateways share one feat rather than duplicating it.*
 
@@ -22,6 +22,7 @@ Every feat is written in the same five-part shape:
 - **Cost** uses the standard economy pegs: **cluster feat 20 · Master Feat 30** (🧪 *PLAYTEST v0.44*, was 40; gateway feats themselves cost **30**, listed with the gateway). All provisional, simulation-supported.
 - **One die applies.** If several of a character's feats could fire on one roll, only **one** Specialization Die is added; the player picks which, and the chosen feat sets the fiction (see core rules).
 - **Active powers cost an Action Die.** Where a feat grants an *activated* effect that would otherwise need a "once per scene" limiter, KD20 instead charges **1 Action Die** to use it — the pool is the limiter, consistent with the reaction economy. Passive and always-on feats cost nothing to use.
+- **Active feats follow the five-slot anatomy.** A feat that *does something when invoked* (an attack, a force-a-save, a self-effect) is authored in the shared shape from Core Rules → *The Anatomy of an Active Feat*: **Trigger · Roll** (checked d20, or unchecked) **· Opposed by** (AC / a Save / an opposed capability / a static DC / self) **· Payload** (damage · a State · a Modifier · a heal, composed and/or, at single or area scope) **· Escalation** (Precision/Follow-Up or an effect-axis step). The entries below write Trigger/Effect in prose, but each maps onto those five slots — which is also how the Foundry item carries it.
 
 ---
 

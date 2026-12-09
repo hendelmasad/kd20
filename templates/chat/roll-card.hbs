@@ -49,7 +49,45 @@
     <span data-kd20-secret> with no <span> nested inside, so it can be removed
     per viewer when "Show target AC to players" is off.
   --}}
-  {{#if isMulti}}
+  {{#if cast}}
+    {{!-- Core rules v0.47: a feat opposed by a Save. Each target resists on its own Save card. --}}
+    <div class="kd20-cast">
+      <p>Each target rolls <strong>{{cast.saveLabel}} Save</strong> against <strong>{{total}}</strong> (a tie holds).</p>
+      {{#if cast.targets}}<p>Targets: <strong>{{cast.targets}}</strong>.
+        <span class="kd20-cast-pending">Spend Action Dice first if you like, then press <strong>Roll Saves</strong>.</span></p>{{/if}}
+      {{#if cast.byHand}}<p>No KD20 Saves, roll by hand: {{cast.byHand}}.</p>{{/if}}
+      {{#unless cast.targets}}{{#unless cast.byHand}}
+      <p class="kd20-card-note">No targets — each defender rolls the Save by hand against this total.</p>
+      {{/unless}}{{/unless}}
+    </div>
+    {{#if cast.damage}}
+    <table class="kd20-breakdown kd20-damage">
+      <tbody>
+        <tr><th colspan="2" class="kd20-damage-head">Damage on a failed Save</th></tr>
+        <tr>
+          <th>{{cast.damage.die}}</th>
+          <td><span class="kd20-die">{{cast.damage.dieResult}}</span></td>
+        </tr>
+        {{#if cast.damage.statBonus}}
+        <tr>
+          <th>{{cast.damage.statLabel}}</th>
+          <td>{{numberFormat cast.damage.statBonus decimals=0 sign=true}}</td>
+        </tr>
+        {{/if}}
+        <tr class="kd20-breakdown-total">
+          <th>Each failure takes</th>
+          <td>{{cast.damage.base}}</td>
+        </tr>
+        {{#if cast.damage.precisionDie}}
+        <tr>
+          <th>+ Precision {{cast.damage.precisionDie}} (beaten by 10+ only)</th>
+          <td><span class="kd20-die">{{cast.damage.precisionResult}}</span></td>
+        </tr>
+        {{/if}}
+      </tbody>
+    </table>
+    {{/if}}
+  {{else if isMulti}}
     <table class="kd20-breakdown kd20-targets">
       <tbody>
         {{#each targetRows as |row|}}
@@ -117,6 +155,12 @@
         <td>{{numberFormat damage.statBonus decimals=0 sign=true}}</td>
       </tr>
       {{/if}}
+      {{#if damage.extraDie}}
+      <tr>
+        <th>Bonus {{damage.extraDie}} (paid)</th>
+        <td><span class="kd20-die">{{damage.extraResult}}</span></td>
+      </tr>
+      {{/if}}
       {{#if damage.precisionResult}}
       <tr>
         <th>Precision {{damage.precisionDie}}{{#if isMulti}} (Decisive+ targets only){{/if}}</th>
@@ -137,17 +181,48 @@
   {{#if followUp}}
   <p class="kd20-followup">
     {{#if (eq followUp "decisive")}}
-      <strong>Decisive:</strong> you may take a <strong>Follow-Up</strong> instead of
-      the Precision Die.
+      <strong>Decisive:</strong> you may take a <strong>Follow-Up</strong>{{#if hasPrecision}} instead of
+      the Precision Die{{/if}}.
     {{else}}
-      <strong>Supreme:</strong> <strong>Follow-Up available</strong>, in addition to
-      the Precision Die.
+      <strong>Supreme:</strong> <strong>Follow-Up available</strong>{{#if hasPrecision}}, in addition to
+      the Precision Die{{/if}}.
     {{/if}}
   </p>
   {{/if}}
 
+  {{!-- Core rules v0.47: an active feat's States / Modifiers, announced for the GM to apply. --}}
+  {{#if featNotes.length}}
+  <div class="kd20-feat-notes">
+    {{#each featNotes as |note|}}
+    <p><strong>{{note.label}}:</strong> {{note.text}}</p>
+    {{/each}}
+    <p class="kd20-card-note">Announced only — the GM applies it.</p>
+  </div>
+  {{/if}}
+
+  {{!-- Core rules v0.47: a Save forced by an active feat — what failing costs. --}}
+  {{#if contest}}
+  <div class="kd20-feat-notes kd20-contest">
+    {{#if contest.held}}
+    <p><strong>Holds</strong> against {{contest.casterName}}'s {{contest.featName}} ({{contest.casterTotal}}) — no effect.</p>
+    {{else}}
+    <p><strong>Fails</strong> against {{contest.casterName}}'s {{contest.featName}} ({{contest.casterTotal}})
+      — the caster's <strong>{{contest.casterTier.label}}</strong>.</p>
+    {{#each contest.lines as |line|}}
+    <p><strong>{{line.label}}:</strong> {{line.text}}</p>
+    {{/each}}
+    <p class="kd20-card-note">Announced only — the GM applies it.</p>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  {{!--
+    A cast card (v0.47): the caster may spend Action Dice, then press Roll Saves.
+    Once the Saves are rolled both buttons are removed when the card renders.
+  --}}
   <footer class="kd20-card-footer">
     <button type="button" data-action="kd20SpendActionDice">Spend Action Dice</button>
+    {{#if cast.targets}}<button type="button" data-action="kd20RollSaves">Roll Saves</button>{{/if}}
   </footer>
 
 </div>
