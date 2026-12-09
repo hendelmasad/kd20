@@ -168,3 +168,80 @@ export const FEAT_MECHANICS = {
   armourTraining: "Armour Training",
   unarmoredDefense: "Unarmored Defense"
 };
+
+/* -------------------------------------------- */
+/*  Active feats (core rules v0.47)             */
+/* -------------------------------------------- */
+
+/*
+ * Core rules v0.47, "The Anatomy of an Active Feat": a feat that DOES something
+ * when invoked is five slots — Trigger · Roll · Opposed by · Payload ·
+ * Escalation. The Feat model carries one field per slot and a single resolver
+ * reads them, so no feat ever needs code of its own. Nothing here is PC-only:
+ * the same slots will author threat abilities later.
+ */
+
+/** Slot 2, Roll: checked (d20 vs. slot 3) or unchecked (no d20, no tier). */
+export const FEAT_ROLL_MODES = {
+  checked: "Checked (d20 + stat)",
+  unchecked: "Unchecked (no d20)"
+};
+
+/**
+ * Slot 3, Opposed by — the closed set. A checked feat uses one of the first
+ * four; an unchecked feat is always "self".
+ */
+export const FEAT_DEFENSES = {
+  ac: "AC (an attack)",
+  save: "A named Save (target resists)",
+  opposed: "Opposed capability (both roll)",
+  dc: "A static DC",
+  self: "Nothing / self"
+};
+
+/** The Opposed-by choices offered to a checked feat. */
+export const FEAT_CHECKED_DEFENSES = Object.fromEntries(
+  Object.entries(FEAT_DEFENSES).filter(([key]) => key !== "self")
+);
+
+/** Unchecked slot 2: the optional amount-die for "how much". */
+export const FEAT_AMOUNT_DICE = {
+  "": "(none — flat amount)",
+  actionDie: "Spent Action Die (d6)",
+  ...DIE_CHOICES
+};
+
+/** Slot 4, Payload: single target, or every actor in an area (no Precision Die). */
+export const FEAT_SCOPES = {
+  single: "Single target",
+  area: "Area (no Precision Die)"
+};
+
+/** Slot 4: how the payload parts combine — all of them, or a choice between them. */
+export const FEAT_PAYLOAD_COMBINE = {
+  and: "All of them (and)",
+  or: "One of them (or)"
+};
+
+/** Slot 4, damage: from the feat's own die, or from a weapon it rides on (Smite). */
+export const FEAT_DAMAGE_SOURCES = {
+  feat: "This feat's die",
+  weapon: "A weapon (chosen on use)"
+};
+
+/** Slot 4, a State: which of the Two Levers it pulls (core rules, States). */
+export const STATE_LEVERS = {
+  "": "(no State)",
+  modifier: "Modifier (a ± Ladder value)",
+  permission: "Permission (can't / must / may)",
+  both: "Both levers"
+};
+
+/** Slot 5, Escalation: the effect axes (core rules, Effect Escalation). */
+export const ESCALATION_AXES = {
+  "": "(none)",
+  magnitude: "Magnitude (−1 → −3 → −5)",
+  severity: "Severity (Modifier → Permission)",
+  duration: "Duration (round → scene → extended)",
+  scope: "Scope (one target → more)"
+};

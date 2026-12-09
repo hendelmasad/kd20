@@ -113,6 +113,265 @@
            {{#unless editable}}disabled{{/unless}}>
   </section>
 
+  {{!--
+    Core rules v0.47, "The Anatomy of an Active Feat": five slots — Trigger ·
+    Roll · Opposed by · Payload · Escalation. Ticking Active puts an Attack /
+    Activate button on the character sheet. States and Modifiers are announced
+    on the chat card for the GM to apply; nothing is tracked.
+  --}}
+  <section class="kd20-block kd20-active-feat">
+    <h2>Active Feat</h2>
+    <div class="kd20-field kd20-check">
+      <label for="is-active">Active (has a button on the sheet)</label>
+      <input id="is-active" type="checkbox" name="system.isActive"
+             {{checked system.isActive}} {{#unless editable}}disabled{{/unless}}>
+    </div>
+    {{#if system.isActive}}
+
+    <h3>1 · Trigger — cost</h3>
+    <p class="kd20-hint">The trigger text is the Trigger field above. Cost is charged when the feat is used.</p>
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="cost-ad">Action Dice</label>
+        <input id="cost-ad" type="number" min="0" step="1" name="system.cost.actionDice"
+               value="{{system.cost.actionDice}}" {{#unless editable}}disabled{{/unless}}>
+      </div>
+      <div class="kd20-field kd20-check">
+        <label for="cost-once">Once per combat</label>
+        <input id="cost-once" type="checkbox" name="system.cost.oncePerCombat"
+               {{checked system.cost.oncePerCombat}} {{#unless editable}}disabled{{/unless}}>
+      </div>
+    </div>
+
+    <h3>2 · Roll</h3>
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="roll-mode">Mode</label>
+        <select id="roll-mode" name="system.rollMode" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.rollModes selected=system.rollMode}}
+        </select>
+      </div>
+      {{#if (eq system.rollMode "unchecked")}}
+      <div class="kd20-field">
+        <label for="amount-die">Amount die</label>
+        <select id="amount-die" name="system.amountDie" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.amountDice selected=system.amountDie}}
+        </select>
+      </div>
+      {{else}}
+      <div class="kd20-field">
+        <label for="roll-stat">Stat</label>
+        <select id="roll-stat" name="system.rollStat" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.stats selected=system.rollStat}}
+        </select>
+      </div>
+      {{/if}}
+    </div>
+    {{#if (eq system.rollMode "unchecked")}}
+    <p class="kd20-hint">No d20, no margin, no tier: the payload simply applies.</p>
+    {{else}}
+    <p class="kd20-hint">
+      d20 + stat{{#if system.grantsSpecializationDie}} + Specialization Die (ticked above){{/if}}.
+      The Specialization Die comes from "Grants Specialization Die" above.
+    </p>
+    {{/if}}
+
+    <h3>3 · Opposed by</h3>
+    {{#if (eq system.rollMode "unchecked")}}
+    <p class="kd20-hint">Nothing / self — an unchecked feat always applies to its user.</p>
+    {{else}}
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="defense-type">Defense</label>
+        <select id="defense-type" name="system.defense.type" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.defenses selected=system.defense.type}}
+        </select>
+      </div>
+      {{#if (eq system.defense.type "save")}}
+      <div class="kd20-field">
+        <label for="defense-save">Save</label>
+        <select id="defense-save" name="system.defense.save" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.saves selected=system.defense.save}}
+        </select>
+      </div>
+      {{else if (eq system.defense.type "opposed")}}
+      <div class="kd20-field">
+        <label for="defense-opposed">They roll</label>
+        <select id="defense-opposed" name="system.defense.opposedStat" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.opposedStats selected=system.defense.opposedStat}}
+        </select>
+      </div>
+      {{else if (eq system.defense.type "dc")}}
+      <div class="kd20-field">
+        <label for="defense-dc">DC</label>
+        <input id="defense-dc" type="number" step="1" name="system.defense.dc"
+               value="{{system.defense.dc}}" {{#unless editable}}disabled{{/unless}}>
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+
+    <h3>4 · Payload</h3>
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="payload-scope">Scope</label>
+        <select id="payload-scope" name="system.payload.scope" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.scopes selected=system.payload.scope}}
+        </select>
+      </div>
+      <div class="kd20-field">
+        <label for="payload-combine">Parts combine as</label>
+        <select id="payload-combine" name="system.payload.combine" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.payloadCombine selected=system.payload.combine}}
+        </select>
+      </div>
+    </div>
+
+    <div class="kd20-field kd20-check">
+      <label for="dmg-on">Damage</label>
+      <input id="dmg-on" type="checkbox" name="system.payload.damage.enabled"
+             {{checked system.payload.damage.enabled}} {{#unless editable}}disabled{{/unless}}>
+    </div>
+    {{#if system.payload.damage.enabled}}
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="dmg-source">From</label>
+        <select id="dmg-source" name="system.payload.damage.source" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.damageSources selected=system.payload.damage.source}}
+        </select>
+      </div>
+      {{#if (eq system.payload.damage.source "feat")}}
+      <div class="kd20-field">
+        <label for="dmg-die">Dice</label>
+        <input id="dmg-die" type="text" name="system.payload.damage.die" value="{{system.payload.damage.die}}"
+               placeholder="e.g. d8 or 2d6" {{#unless editable}}disabled{{/unless}}>
+      </div>
+      <div class="kd20-field">
+        <label for="dmg-stat">+ Stat</label>
+        <select id="dmg-stat" name="system.payload.damage.stat" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.statsWithNone selected=system.payload.damage.stat}}
+        </select>
+      </div>
+      {{else}}
+      <div class="kd20-field kd20-check">
+        <label for="dmg-extra">+ one extra weapon die</label>
+        <input id="dmg-extra" type="checkbox" name="system.payload.damage.extraWeaponDie"
+               {{checked system.payload.damage.extraWeaponDie}} {{#unless editable}}disabled{{/unless}}>
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="state-lever">State (lever)</label>
+        <select id="state-lever" name="system.payload.state.lever" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.stateLevers selected=system.payload.state.lever}}
+        </select>
+      </div>
+      {{#if system.payload.state.lever}}
+      <div class="kd20-field">
+        <label for="state-name">State name</label>
+        <input id="state-name" type="text" name="system.payload.state.name" value="{{system.payload.state.name}}"
+               placeholder="e.g. Rattled, Taunted, Prone" {{#unless editable}}disabled{{/unless}}>
+      </div>
+      {{/if}}
+    </div>
+    {{#if system.payload.state.lever}}
+    <div class="kd20-derived">
+      {{#unless (eq system.payload.state.lever "permission")}}
+      <div class="kd20-field">
+        <label for="state-value">Ladder value</label>
+        <input id="state-value" type="number" min="-5" max="5" step="1" name="system.payload.state.value"
+               value="{{system.payload.state.value}}" {{#unless editable}}disabled{{/unless}}>
+      </div>
+      {{/unless}}
+      <div class="kd20-field">
+        <label for="state-ends">Ends when</label>
+        <input id="state-ends" type="text" name="system.payload.state.endsWhen" value="{{system.payload.state.endsWhen}}"
+               placeholder="e.g. after its next action" {{#unless editable}}disabled{{/unless}}>
+      </div>
+    </div>
+    <div class="kd20-field">
+      <label for="state-effect">Effect</label>
+      <input id="state-effect" type="text" name="system.payload.state.effect" value="{{system.payload.state.effect}}"
+             placeholder="e.g. on its next action; or: must direct its next action at you"
+             {{#unless editable}}disabled{{/unless}}>
+    </div>
+    {{/if}}
+
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="mod-value">Modifier (bare ±)</label>
+        <input id="mod-value" type="number" min="-5" max="5" step="1" name="system.payload.modifier.value"
+               value="{{system.payload.modifier.value}}" {{#unless editable}}disabled{{/unless}}>
+      </div>
+      <div class="kd20-field">
+        <label for="mod-to">Applies to</label>
+        <input id="mod-to" type="text" name="system.payload.modifier.appliesTo" value="{{system.payload.modifier.appliesTo}}"
+               placeholder="e.g. on the attacker's roll" {{#unless editable}}disabled{{/unless}}>
+      </div>
+    </div>
+
+    <div class="kd20-derived">
+      <div class="kd20-field kd20-check">
+        <label for="heal-on">Heal</label>
+        <input id="heal-on" type="checkbox" name="system.payload.heal.enabled"
+               {{checked system.payload.heal.enabled}} {{#unless editable}}disabled{{/unless}}>
+      </div>
+      {{#if system.payload.heal.enabled}}
+      <div class="kd20-field">
+        <label for="heal-flat">+ flat HP</label>
+        <input id="heal-flat" type="number" min="0" step="1" name="system.payload.heal.flat"
+               value="{{system.payload.heal.flat}}" {{#unless editable}}disabled{{/unless}}>
+      </div>
+      {{/if}}
+    </div>
+    {{#if system.payload.heal.enabled}}
+    <p class="kd20-hint">Heals the amount die's roll (slot 2) plus the flat HP.</p>
+    {{/if}}
+
+    <h3>5 · Escalation</h3>
+    {{#if (eq system.rollMode "unchecked")}}
+    <p class="kd20-hint">None — an unchecked feat has no margin to read.</p>
+    {{else}}
+    <div class="kd20-derived">
+      <div class="kd20-field">
+        <label for="esc-precision">Precision Die</label>
+        <select id="esc-precision" name="system.escalation.precisionDie" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.diceWithNone selected=system.escalation.precisionDie}}
+        </select>
+      </div>
+      <div class="kd20-field kd20-check">
+        <label for="esc-followup">Follow-Up</label>
+        <input id="esc-followup" type="checkbox" name="system.escalation.followUp"
+               {{checked system.escalation.followUp}} {{#unless editable}}disabled{{/unless}}>
+      </div>
+      <div class="kd20-field">
+        <label for="esc-axis">Effect axis</label>
+        <select id="esc-axis" name="system.escalation.axis" {{#unless editable}}disabled{{/unless}}>
+          {{selectOptions choices.escalationAxes selected=system.escalation.axis}}
+        </select>
+      </div>
+    </div>
+    {{#if (eq system.payload.scope "area")}}
+    <p class="kd20-hint">Area scope: the Precision Die never applies.</p>
+    {{/if}}
+    <div class="kd20-field">
+      <label for="esc-decisive">On Decisive</label>
+      <input id="esc-decisive" type="text" name="system.escalation.decisive" value="{{system.escalation.decisive}}"
+             placeholder="e.g. −5 and it cannot simply ignore you" {{#unless editable}}disabled{{/unless}}>
+    </div>
+    <div class="kd20-field">
+      <label for="esc-supreme">On Supreme</label>
+      <input id="esc-supreme" type="text" name="system.escalation.supreme" value="{{system.escalation.supreme}}"
+             placeholder="e.g. as Decisive, plus a rider (GM's call)" {{#unless editable}}disabled{{/unless}}>
+    </div>
+    {{/if}}
+
+    {{/if}}
+  </section>
+
   <section class="kd20-block">
     <h2>Prerequisite</h2>
     <input type="text" name="system.prerequisite" value="{{system.prerequisite}}"

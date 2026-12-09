@@ -9,11 +9,22 @@
  * are flat and always on, and Trained Save, which marks a Save as trained:
  * `mechanic` tells the character model to fold them into the computed AC and
  * Saves.
+ *
+ * Core rules v0.47: an ACTIVE feat (isActive) also carries the five slots of
+ * "The Anatomy of an Active Feat" — Trigger (trigger + cost) · Roll (rollMode,
+ * rollStat, grantsSpecializationDie, amountDie) · Opposed by (defense) ·
+ * Payload · Escalation — and gets an Attack/Activate button on the sheet. The
+ * one resolver that reads them is module/dice/active-feat.mjs.
  */
 
-import { FEAT_TYPES, FEAT_MECHANICS, SAVE_LABELS } from "../config.mjs";
+import { FEAT_TYPES, FEAT_MECHANICS, SAVE_LABELS, STAT_KEYS, STAT_LABELS, DIE_CHOICES,
+  FEAT_ROLL_MODES, FEAT_DEFENSES, FEAT_AMOUNT_DICE, FEAT_SCOPES, FEAT_PAYLOAD_COMBINE,
+  FEAT_DAMAGE_SOURCES, STATE_LEVERS, ESCALATION_AXES } from "../config.mjs";
 
 const fields = foundry.data.fields;
+
+/** The six stats as a choices object. */
+const STAT_CHOICES = Object.fromEntries(STAT_KEYS.map(k => [k, STAT_LABELS[k]]));
 
 export default class KD20FeatData extends foundry.abstract.TypeDataModel {
 
@@ -70,8 +81,110 @@ export default class KD20FeatData extends foundry.abstract.TypeDataModel {
           required: true, blank: true, initial: "",
           choices: { "": "(none)", ...SAVE_LABELS }
         })
+      }),
+
+      /* ------------------------------------------ */
+      /*  Active feats (core rules v0.47)           */
+      /* ------------------------------------------ */
+      // The five slots of "The Anatomy of an Active Feat". A passive feat leaves
+      // isActive false and the rest is ignored. Slot 1's prose lives in
+      // `trigger` above; its cost is `cost` below. Slot 2's Specialization Die
+      // is `grantsSpecializationDie` above (the die is a property of the feat).
+      isActive: new fields.BooleanField({ required: true, initial: false }),
+
+      // Slot 1, Trigger: what invoking it costs. Both may apply (Adrenaline Rush).
+      cost: new fields.SchemaField({
+        actionDice: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 }),
+        oncePerCombat: new fields.BooleanField({ required: true, initial: false })
+      }),
+
+      // Slot 2, Roll.
+      rollMode: new fields.StringField({ required: true, blank: false, initial: "checked", choices: FEAT_ROLL_MODES }),
+      rollStat: new fields.StringField({ required: true, blank: false, initial: "str", choices: STAT_CHOICES }),
+      // Unchecked only: the die for "how much" ("" = a flat amount).
+      amountDie: new fields.StringField({ required: true, blank: true, initial: "", choices: FEAT_AMOUNT_DICE }),
+
+      // Slot 3, Opposed by. Only the sub-field matching `type` is read.
+      defense: new fields.SchemaField({
+        type: new fields.StringField({ required: true, blank: false, initial: "ac", choices: FEAT_DEFENSES }),
+        save: new fields.StringField({ required: true, blank: true, initial: "", choices: { "": "(choose a Save)", ...SAVE_LABELS } }),
+        opposedStat: new fields.StringField({ required: true, blank: true, initial: "",
+          choices: { "": "(choose a stat)", ...STAT_CHOICES } }),
+        dc: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 13 })
+      }),
+
+      // Slot 4, Payload: composed from a closed menu, joined by and/or.
+      payload: new fields.SchemaField({
+        combine: new fields.StringField({ required: true, blank: false, initial: "and", choices: FEAT_PAYLOAD_COMBINE }),
+        scope: new fields.StringField({ required: true, blank: false, initial: "single", choices: FEAT_SCOPES }),
+        damage: new fields.SchemaField({
+          enabled: new fields.BooleanField({ required: true, initial: false }),
+          source: new fields.StringField({ required: true, blank: false, initial: "feat", choices: FEAT_DAMAGE_SOURCES }),
+          // A dice expression, as for weapons ("d8", "2d6").
+          die: new fields.StringField({ required: true, blank: false, initial: "d6" }),
+          stat: new fields.StringField({ required: true, blank: true, initial: "", choices: { "": "(none)", ...STAT_CHOICES } }),
+          // Wrath of the Unbroken Blade: one extra die the size of the weapon's damage die.
+          extraWeaponDie: new fields.BooleanField({ required: true, initial: false })
+        }),
+        // A State is ANNOUNCED on the chat card; the GM applies it. Not tracked.
+        state: new fields.SchemaField({
+          name: new fields.StringField({ required: true, blank: true, initial: "" }),
+          lever: new fields.StringField({ required: true, blank: true, initial: "", choices: STATE_LEVERS }),
+          // The Modifier lever's Ladder value (e.g. -3). 0 = no number.
+          value: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: -5, max: 5 }),
+          // The Permission lever: what they can't / must / may now do.
+          effect: new fields.StringField({ required: true, blank: true, initial: "" }),
+          endsWhen: new fields.StringField({ required: true, blank: true, initial: "" })
+        }),
+        // A bare Ladder value where no named State is wanted (Ward).
+        modifier: new fields.SchemaField({
+          value: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: -5, max: 5 }),
+          appliesTo: new fields.StringField({ required: true, blank: true, initial: "" })
+        }),
+        // HP restored: the amount-die's roll plus `flat`.
+        heal: new fields.SchemaField({
+          enabled: new fields.BooleanField({ required: true, initial: false }),
+          flat: new fields.NumberField({ required: true, nullable: false, integer: true, initial: 0, min: 0 })
+        })
+      }),
+
+      // Slot 5, Escalation: what Decisive / Supreme add. Checked feats only.
+      escalation: new fields.SchemaField({
+        precisionDie: new fields.StringField({ required: true, blank: true, initial: "",
+          choices: { "": "(none)", ...DIE_CHOICES } }),
+        followUp: new fields.BooleanField({ required: true, initial: false }),
+        axis: new fields.StringField({ required: true, blank: true, initial: "", choices: ESCALATION_AXES }),
+        // The authored result at each tier, announced on the card.
+        decisive: new fields.StringField({ required: true, blank: true, initial: "" }),
+        supreme: new fields.StringField({ required: true, blank: true, initial: "" })
       })
     };
+  }
+
+  /* -------------------------------------------- */
+
+  /** An active feat that attacks (checked vs. AC) gets an "Attack" button. */
+  get isAttack() {
+    return this.isActive && (this.rollMode === "checked") && (this.defense.type === "ac");
+  }
+
+  /** The label on the character sheet's button: "Attack" or "Activate". */
+  get activateLabel() {
+    return this.isAttack ? "Attack" : "Activate";
+  }
+
+  /**
+   * Action Dice spent on activation. An unchecked feat whose amount die is
+   * "the spent Action Die" (Adrenaline Rush) spends at least that one die.
+   */
+  get actionDieCost() {
+    const usesDie = (this.rollMode === "unchecked") && (this.amountDie === "actionDie");
+    return Math.max(this.cost.actionDice, usesDie ? 1 : 0);
+  }
+
+  /** Slot 3 as actually resolved: an unchecked feat is always self. */
+  get effectiveDefense() {
+    return this.rollMode === "unchecked" ? "self" : this.defense.type;
   }
 
   // TODO (post-v1, spec section 7): the Master feat's die-stacking. We store

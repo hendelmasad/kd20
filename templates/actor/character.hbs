@@ -226,6 +226,12 @@
           {{#if item.system.mechanic.save}}{{#if (eq item.system.mechanic.kind "trainedSave")}}
             &middot; {{lookup ../saveLabels item.system.mechanic.save}}{{/if}}{{/if}}
         </span>
+        {{!-- Core rules v0.47: an active feat gets a button; a dormant one does not function. --}}
+        {{#if ../editable}}{{#with (lookup ../featButtons item.id) as |btn|}}
+        <button type="button" class="kd20-item-roll{{#if btn.used}} kd20-used{{/if}}" data-action="activateFeat"
+                title="{{#if btn.used}}Already used this combat (once per combat){{else}}{{btn.label}}: {{item.name}}{{/if}}">
+          {{btn.label}}{{#if btn.used}} (used){{/if}}</button>
+        {{/with}}{{/if}}
         {{#if ../editable}}
         <button type="button" class="kd20-item-del" data-action="itemDelete"
                 title="Delete">&times;</button>

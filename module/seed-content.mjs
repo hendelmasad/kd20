@@ -29,8 +29,11 @@
  * 9: equippable Armour items and the starter armour catalogue.
  * 10: core rules v0.45 — the seven named Saves (all five gateway profiles
  * re-seeded) and Hardened Save retired for Trained Save.
+ * 11: core rules v0.47 — active feats. The five slots on Bolt, Blast, Ward,
+ * Taunt, Guardian's Reach, Rattled and Adrenaline Rush; new Devotion feats
+ * Smite and Wrath of the Unbroken Blade (Kael).
  */
-export const CONTENT_VERSION = "10";
+export const CONTENT_VERSION = "11";
 
 /** KD20_Feats.md, Adept "Spells and Trappings" — shared by the Bolt and Blast descriptions. */
 const TRAPPINGS_HTML = "<p><strong>The trapping suggests the rider.</strong> On a Decisive or "
@@ -296,6 +299,14 @@ export const PACK_CONTENT = {
         trigger: "(Active — costs 1 Action Die) Once per combat scene, as the adrenaline hits.",
         effect: "<p>Spend <strong>1 Action Die</strong> and <strong>heal HP equal to that die's "
           + "roll</strong> (a d6 — recovering stamina, grit, and second wind, not knitting flesh).</p>",
+        // Core rules v0.47: 1 AD, once per combat · unchecked (amount = the
+        // Action Die) · self · heal.
+        isActive: true,
+        rollMode: "unchecked",
+        amountDie: "actionDie",
+        cost: { actionDice: 1, oncePerCombat: true },
+        defense: { type: "self" },
+        payload: { heal: { enabled: true } },
         description: "<p>Shared-library martial feat — available to other fighter-type gateways' "
           + "menus, but not mandatory on each.</p>"
       }
@@ -436,7 +447,20 @@ export const PACK_CONTENT = {
           + "Decisive/Supreme. Range ~15 units.</p><p>A Decisive/Supreme Follow-Up may impose the "
           + "trapping's rider State (see below).</p>",
         description: "<p>Choose a trapping at purchase; may be taken again with a different "
-          + "trapping.</p>" + TRAPPINGS_HTML
+          + "trapping.</p>" + TRAPPINGS_HTML,
+        // Core rules v0.47 worked mapping: Action · d20 + int + Spec · AC ·
+        // d8 + int, single · Precision d8; + trapping State.
+        isActive: true,
+        rollMode: "checked",
+        rollStat: "int",
+        defense: { type: "ac" },
+        payload: { scope: "single", damage: { enabled: true, source: "feat", die: "d8", stat: "int" } },
+        escalation: {
+          precisionDie: "d8",
+          followUp: true,
+          decisive: "The Follow-Up may impose the trapping's rider State (see the trappings table).",
+          supreme: "Precision Die and the Follow-Up: the trapping's rider State."
+        }
       }
     },
     {
@@ -455,7 +479,19 @@ export const PACK_CONTENT = {
           + "<strong>Decisive/Supreme</strong> cast, those who failed also suffer the trapping's "
           + "rider State (see below).</p><p>The Precision Die does not apply to area spells.</p>",
         description: "<p>Choose a trapping at purchase; may be retaken with a different "
-          + "trapping.</p>" + TRAPPINGS_HTML
+          + "trapping.</p>" + TRAPPINGS_HTML,
+        // Core rules v0.47: Action · d20 + int · Evade Save · d6 + int, area,
+        // no Precision · + trapping State on failers.
+        isActive: true,
+        rollMode: "checked",
+        rollStat: "int",
+        defense: { type: "save", save: "evade" },
+        payload: { scope: "area", damage: { enabled: true, source: "feat", die: "d6", stat: "int" } },
+        escalation: {
+          followUp: false,
+          decisive: "Those who failed also suffer the trapping's rider State.",
+          supreme: "Those who failed also suffer the trapping's rider State."
+        }
       }
     },
     {
@@ -473,7 +509,13 @@ export const PACK_CONTENT = {
         effect: "<p><em>(Modifier)</em> Conjure a shield of force — impose a <strong>−3 "
           + "(Solid)</strong> hindrance on the attacker's roll, or grant <strong>+3</strong> to an "
           + "ally's Save against the effect.</p>",
-        description: ""
+        description: "",
+        // A reaction: no roll of its own, just the Modifier, announced.
+        isActive: true,
+        rollMode: "unchecked",
+        cost: { actionDice: 1 },
+        defense: { type: "self" },
+        payload: { modifier: { value: -3, appliesTo: "on the attacker's roll — or +3 to an ally's Save against the effect" } }
       }
     },
     {
@@ -524,7 +566,17 @@ export const PACK_CONTENT = {
           + "<strong>Be Brave</strong> Save (you goad its courage and pride). On a win, the enemy must direct its <strong>next "
           + "action at you</strong> rather than your allies; on a <strong>Decisive</strong> win, it "
           + "cannot ignore you for a second round.</p>",
-        description: ""
+        description: "",
+        // Core rules v0.47: reaction (1 AD) · d20 + cha · Be Brave Save ·
+        // Permission-State "must target you" · duration up.
+        isActive: true,
+        rollMode: "checked",
+        rollStat: "cha",
+        cost: { actionDice: 1 },
+        defense: { type: "save", save: "beBrave" },
+        payload: { state: { name: "Taunted", lever: "permission",
+          effect: "must direct its next action at you rather than your allies", endsWhen: "after its next action" } },
+        escalation: { axis: "duration", decisive: "It cannot ignore you for a second round." }
       }
     },
     {
@@ -558,7 +610,15 @@ export const PACK_CONTENT = {
           + "adjacent ones.</p><p>Additionally (active — costs <strong>1 Action Die</strong>): "
           + "call out a warning that grants one ally a <strong>free Evade</strong> Save "
           + "against an effect they'd otherwise have no chance to avoid.</p>",
-        description: ""
+        description: "",
+        // The button is the active warning (1 AD); the longer interpose reach
+        // is always on and stays descriptive.
+        isActive: true,
+        rollMode: "unchecked",
+        cost: { actionDice: 1 },
+        defense: { type: "self" },
+        payload: { state: { name: "Warned", lever: "permission",
+          effect: "one ally gets a free Evade Save against an effect they'd otherwise have no chance to avoid" } }
       }
     },
     {
@@ -690,7 +750,15 @@ export const PACK_CONTENT = {
           + "<strong>Be Brave</strong> Save (its composure under needling). On a win, the target suffers "
           + "<strong>−3</strong> on its next action (rattled); on a <strong>Decisive</strong> win, "
           + "<strong>−5</strong> and it cannot simply ignore you.</p>",
-        description: ""
+        description: "",
+        // Core rules v0.47: Action · d20 + cha · Be Brave Save · Modifier −3 ·
+        // −5 + "can't ignore you".
+        isActive: true,
+        rollMode: "checked",
+        rollStat: "cha",
+        defense: { type: "save", save: "beBrave" },
+        payload: { state: { name: "Rattled", lever: "modifier", value: -3, effect: "on its next action" } },
+        escalation: { axis: "magnitude", decisive: "−5 instead, and it cannot simply ignore you." }
       }
     },
     {
@@ -708,6 +776,70 @@ export const PACK_CONTENT = {
           + "target — a successful roll shifts the emotional temperature of the entire "
           + "room.</p><p>Single-target intensity doesn't apply: breadth over depth.</p>",
         description: ""
+      }
+    },
+    {
+      // KD20_Feats.md, Devotion feats — Kael, god of righteous war.
+      name: "Smite",
+      type: "feat",
+      img: "icons/svg/sun.svg",
+      system: {
+        featType: "cluster",
+        costXp: 25,
+        grantsSpecializationDie: true,
+        prerequisite: "Devotion (Kael); requires a weapon you are trained with",
+        deity: "Kael",
+        vow: "marked by Kael, exclusive worship",
+        trigger: "A melee attack against a foe you have named your vengeance (a GM-acknowledged "
+          + "declaration, free, at the start of your turn or when you first engage — one such foe at a time).",
+        effect: "<p>Add a <strong>Specialization Die</strong> to the attack, and the strike is "
+          + "<strong>radiant/wrathful</strong> (Kael's fire, however you render it). On a "
+          + "<strong>Decisive or Supreme</strong> smite, your Follow-Up may impose a god-themed rider "
+          + "from the standard menu — <strong>Prone</strong> (struck down), a <strong>−3 \"seared\"</strong> "
+          + "(Solid hindrance), or on a Supreme the enemy is <strong>briefly unable to flee you</strong> "
+          + "(a Permission denial — Kael's mark holds them to the fight).</p>",
+        description: "<p>The divine sibling of Weapon Master: the die rides the attack, you hit better, "
+          + "you climb the ladder, you earn Precision Dice the honest way. The divinity is in the "
+          + "trigger and the trapping; it sells no flat height.</p>",
+        // A weapon attack with the Specialization Die: the attack and damage
+        // come from the chosen weapon; the riders are announced.
+        isActive: true,
+        rollMode: "checked",
+        defense: { type: "ac" },
+        payload: { damage: { enabled: true, source: "weapon" } },
+        escalation: {
+          followUp: true,
+          decisive: "The Follow-Up may impose Prone (struck down) or a −3 \"seared\" (Solid hindrance).",
+          supreme: "As Decisive, or the enemy is briefly unable to flee you (Permission — Kael's mark holds it to the fight)."
+        }
+      }
+    },
+    {
+      name: "Wrath of the Unbroken Blade",
+      type: "feat",
+      img: "icons/svg/fire.svg",
+      system: {
+        featType: "cluster",
+        costXp: 30,
+        // Its trigger is Smite's (an attack on your named vengeance), so the
+        // attack opens with Smite's d6 picked; the player can set None.
+        grantsSpecializationDie: true,
+        prerequisite: "Devotion (Kael); requires Smite",
+        deity: "Kael",
+        vow: "marked by Kael",
+        trigger: "(Active — costs 1 Action Die) A melee attack against your named vengeance.",
+        effect: "<p>Spend <strong>1 Action Die</strong> to call down Kael's wrath on this strike — on a "
+          + "hit, add a <strong>bonus die of holy damage equal to your weapon's damage die</strong>, "
+          + "<em>in addition to</em> any Precision Die the hit earns.</p>",
+        description: "<p>The showy \"SMITE!\" nova, and the one place Smite adds damage directly — "
+          + "balanced because the pool is the limiter. It stacks with a Decisive/Supreme Precision Die "
+          + "because it is paid for; it is not that reward.</p>",
+        isActive: true,
+        rollMode: "checked",
+        cost: { actionDice: 1 },
+        defense: { type: "ac" },
+        payload: { damage: { enabled: true, source: "weapon", extraWeaponDie: true } },
+        escalation: { followUp: true }
       }
     },
     {

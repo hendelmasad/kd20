@@ -10,6 +10,8 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ItemSheetV2 } = foundry.applications.sheets;
 
 import { FEAT_TYPES, FEAT_MECHANICS, ARMOUR_CATEGORIES, DIE_CHOICES, STAT_KEYS, STAT_LABELS, SAVE_KEYS, SAVE_LABELS, SAVE_STATS,
+  FEAT_ROLL_MODES, FEAT_CHECKED_DEFENSES, FEAT_AMOUNT_DICE, FEAT_SCOPES, FEAT_PAYLOAD_COMBINE,
+  FEAT_DAMAGE_SOURCES, STATE_LEVERS, ESCALATION_AXES,
   isValidDamageDice, normalizeDamageDice } from "../config.mjs";
 
 export default class KD20ItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
@@ -50,7 +52,18 @@ export default class KD20ItemSheet extends HandlebarsApplicationMixin(ItemSheetV
       statsWithNone: { "": "(none)", ...Object.fromEntries(STAT_KEYS.map(k => [k, STAT_LABELS[k]])) },
       featMechanics: FEAT_MECHANICS,
       armourCategories: ARMOUR_CATEGORIES,
-      saves: { "": "(choose a Save)", ...SAVE_LABELS }
+      saves: { "": "(choose a Save)", ...SAVE_LABELS },
+      // Active feats (core rules v0.47): the five slots.
+      rollModes: FEAT_ROLL_MODES,
+      defenses: FEAT_CHECKED_DEFENSES,
+      amountDice: FEAT_AMOUNT_DICE,
+      scopes: FEAT_SCOPES,
+      payloadCombine: FEAT_PAYLOAD_COMBINE,
+      damageSources: FEAT_DAMAGE_SOURCES,
+      stateLevers: STATE_LEVERS,
+      escalationAxes: ESCALATION_AXES,
+      diceWithNone: { "": "(none)", ...DIE_CHOICES },
+      opposedStats: { "": "(choose a stat)", ...Object.fromEntries(STAT_KEYS.map(k => [k, STAT_LABELS[k]])) }
     };
 
     // Gateways: the six Save-profile steps, shaped into a list for one loop.
@@ -86,6 +99,7 @@ export default class KD20ItemSheet extends HandlebarsApplicationMixin(ItemSheetV
    */
   _processFormData(event, form, formData) {
     const data = super._processFormData(event, form, formData);
+    if ( this.document.type === "feat" ) return this.#processFeatData(data);
     const raw = data.system?.damageDie;
     if ( (this.document.type !== "weapon") || (raw === undefined) ) return data;
 
@@ -98,6 +112,35 @@ export default class KD20ItemSheet extends HandlebarsApplicationMixin(ItemSheetV
       delete data.system.damageDie;
       this.render();
     }
+    return data;
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Core rules v0.47: keep an active feat's slots consistent. An unchecked feat
+   * is always opposed by "self"; a checked one never is. A bad damage
+   * expression is dropped with a warning, as for weapons.
+   */
+  #processFeatData(data) {
+    const system = data.system ?? {};
+    const mode = system.rollMode ?? this.document.system.rollMode;
+    const type = system.defense?.type ?? this.document.system.defense.type;
+    if ( (mode === "unchecked") && (type !== "self") ) foundry.utils.setProperty(system, "defense.type", "self");
+    if ( (mode === "checked") && (type === "self") ) foundry.utils.setProperty(system, "defense.type", "ac");
+
+    const raw = system.payload?.damage?.die;
+    if ( raw !== undefined ) {
+      const expr = normalizeDamageDice(raw);
+      if ( isValidDamageDice(expr) ) system.payload.damage.die = expr;
+      else {
+        ui.notifications.warn(`KD20 | "${raw}" is not a valid damage dice expression. `
+          + "Use dice and numbers joined by + or -, e.g. d6, 2d8. The damage was not changed.");
+        delete system.payload.damage.die;
+        this.render();
+      }
+    }
+    data.system = system;
     return data;
   }
 }

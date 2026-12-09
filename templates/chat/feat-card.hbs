@@ -1,0 +1,44 @@
+{{!--
+  KD20 active-feat card — core rules v0.47, "The Anatomy of an Active Feat".
+  Lists the feat's five slots; used for the not-yet-automated opposed
+  (symmetric) contest, with a `note` saying how to roll it by hand.
+--}}
+<div class="kd20-card kd20-feat-card">
+
+  <header class="kd20-card-header">
+    <span class="kd20-card-label">{{label}}</span>
+  </header>
+
+  <table class="kd20-breakdown kd20-feat-slots">
+    <tbody>
+      <tr><th>Trigger</th><td>{{slots.trigger}}</td></tr>
+      <tr><th>Roll</th><td>{{slots.roll}}</td></tr>
+      <tr><th>Opposed by</th><td>{{slots.opposed}}</td></tr>
+      <tr>
+        <th>Payload</th>
+        <td>
+          {{#each slots.payload as |line|}}
+            {{#if @index}}<em>{{../slots.payloadJoin}}</em> {{/if}}{{line}}<br>
+          {{else}}
+            (none)<br>
+          {{/each}}
+          <span class="kd20-feat-scope">{{slots.scope}}</span>
+        </td>
+      </tr>
+      <tr>
+        <th>Escalation</th>
+        <td>
+          {{#if slots.unchecked}}
+            — (unchecked: no margin to read)
+          {{else}}
+            {{#each slots.escalation as |line|}}{{line}}<br>{{else}}(none){{/each}}
+          {{/if}}
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  {{#if note}}
+  <p class="kd20-card-note">{{note}}</p>
+  {{/if}}
+</div>
