@@ -97,6 +97,13 @@ export default class KD20CharacterSheet extends HandlebarsApplicationMixin(Actor
     }
     context.featWarnings = warnings;
 
+    // Core rules v0.49: shown under the Feats list. Soft, never blocking —
+    // NPCs and some tables may have more than one mastered feat.
+    context.masteryWarning = system.masteredFeats.length > 1
+      ? `More than one feat is at d12 (Mastery): ${system.masteredFeats.join(", ")}. `
+        + "Canon allows one mastered specialty per PC; NPCs and some tables may have more — your call."
+      : null;
+
     // Core rules v0.39: AC breakdown, and the equipped armour category that
     // gates the AC feats. Only one body armour and one shield count.
     context.acBreakdown = system.acParts.map(p => `${p.label} ${signed(p.value)}`).join(", ");
@@ -203,9 +210,10 @@ export default class KD20CharacterSheet extends HandlebarsApplicationMixin(Actor
   static async #onRollSave(event, target) {
     const saveKey = target.dataset.save;
     if ( !SAVE_KEYS.includes(saveKey) ) return;
-    // A trained Save (v0.45) opens with a d6 picked; the player can step it up
-    // for Convergence or set None if the trigger does not fire.
-    const specDieSize = this.actor.system.saves[saveKey]?.trained ? "d6" : "";
+    // A trained Save (v0.45) opens with its Trained Save feat's die picked (d6,
+    // or its Depth Training / Mastery rung); the player can still change it, or
+    // set None if the trigger does not fire.
+    const specDieSize = this.actor.system.saves[saveKey]?.specDieSize ?? "";
     const options = await promptRollOptions(`${SAVE_LABELS[saveKey]} Save`, "Attacker's total / DC", { specDieSize });
     if ( !options ) return;
     await rollSave({ actor: this.actor, saveKey, ...options });

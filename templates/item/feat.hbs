@@ -27,11 +27,27 @@
         <input id="spec-die" type="checkbox" name="system.grantsSpecializationDie"
                {{checked system.grantsSpecializationDie}} {{#unless editable}}disabled{{/unless}}>
       </div>
+      {{#if system.grantsSpecializationDie}}
+      <div class="kd20-field">
+        <label for="spec-die-size">Specialization Die</label>
+        <select id="spec-die-size" name="system.specDieSize" {{#unless editable}}disabled{{/unless}}>
+          {{#each specDieOptions as |opt|}}
+          <option value="{{opt.value}}"{{#if opt.selected}} selected{{/if}}>{{opt.label}}</option>
+          {{/each}}
+        </select>
+      </div>
+      {{/if}}
     </div>
+    {{#if system.grantsSpecializationDie}}
     <p class="kd20-hint">
-      A Specialization Die is one d6, added only when this feat applies. At most one
-      per roll. Master feat die-stacking is out of scope for v1.
+      One ladder: d6 → d8 → d10 by <strong>Depth Training</strong> (20 XP a rung) → d12 by
+      <strong>Mastery</strong> (30 XP; one mastered feat per PC). A PC buys one rung at a time;
+      an NPC may be set straight to any size. Costs are shown only — spend the XP on the
+      character yourself. The die applies wherever this feat fires; one Specialization Die per roll.
     </p>
+    {{else}}
+    <p class="kd20-hint">This feat grants no Specialization Die.</p>
+    {{/if}}
   </section>
 
   {{!--
@@ -92,8 +108,9 @@
     </div>
     {{#if (eq system.mechanic.kind "trainedSave")}}
     <p class="kd20-hint">
-      Adds a Specialization Die (d6, stepping to d12 by Convergence) to the chosen Save on its
-      trigger; never a flat bonus. Taken once per Save. The Save's roll dialog opens with a d6 picked.
+      Adds this feat's Specialization Die (d6, or its Depth Training / Mastery rung) to the chosen
+      Save on its trigger; never a flat bonus. Taken once per Save. The Save's roll dialog opens
+      with that die picked.
     </p>
     {{else if (eq system.mechanic.kind "armourTraining")}}
     <p class="kd20-hint">+1 AC per copy (max +2) while armour heavier than light is worn.</p>

@@ -15,12 +15,30 @@
 
 import {
   STAT_KEYS, STAT_LABELS, SAVE_KEYS, SAVE_STATS,
-  ARMOUR_CATEGORIES, ARMOUR_TRAINING_MAX
+  ARMOUR_CATEGORIES, ARMOUR_TRAINING_MAX, SPEC_DIE_SIZES
 } from "../config.mjs";
+import { masteredFeatNames } from "../depth-training.mjs";
 
 const fields = foundry.data.fields;
 
 export default class KD20CharacterData extends foundry.abstract.TypeDataModel {
+
+  /**
+   * The biggest Specialization Die among some feats, on the Depth Training /
+   * Mastery ladder. A feat with no stored size counts as d6.
+   * @param {Item[]} feats
+   * @returns {string}  "d6".."d12", or "" when there are no feats.
+   */
+  static largestSpecDie(feats) {
+    let best = -1;
+    for ( const f of feats ) {
+      const i = SPEC_DIE_SIZES.indexOf(f.system?.specDieSize ?? "d6");
+      best = Math.max(best, i < 0 ? 0 : i);
+    }
+    return best < 0 ? "" : SPEC_DIE_SIZES[best];
+  }
+
+  /* -------------------------------------------- */
 
   /** Lets Foundry pull field labels out of lang/en.json under KD20.Character. */
   static LOCALIZATION_PREFIXES = ["KD20.Character"];
@@ -120,7 +138,8 @@ export default class KD20CharacterData extends foundry.abstract.TypeDataModel {
     // only that static part is computed here, the d20 is rolled at the table. A
     // missing gateway or profile value counts 0.
     // A Trained Save (v0.45) adds no number: it marks the Save `trained`, and
-    // the roll dialog then starts with a d6 Specialization Die picked.
+    // the roll dialog then starts with that feat's Specialization Die picked —
+    // d6, or higher once bought up by Depth Training / Mastery (v0.49).
     // TODO: with several gateways, read the PRIMARY gateway's profile only (for
     // now this is simply the first gateway).
     this.gatewayName = gateway?.name ?? null;
@@ -132,14 +151,22 @@ export default class KD20CharacterData extends foundry.abstract.TypeDataModel {
       const statBonus = this.stats[stat].bonus;
       // Trained Save is taken once per Save; extra copies do nothing, and the
       // sheet flags them.
-      const copies = feats.trainedSave.filter(f => f.system.mechanic.save === key).length;
+      const training = feats.trainedSave.filter(f => f.system.mechanic.save === key);
+      const copies = training.length;
       this.saves[key] = {
         stat, statBonus, profile,
         trained: copies > 0,
+        // The trained rung ("" = untrained). If a stray duplicate exists, the
+        // bigger die wins; the sheet already flags the extra copy.
+        specDieSize: KD20CharacterData.largestSpecDie(training),
         extraTrained: Math.max(copies - 1, 0),
         total: statBonus + profile
       };
     }
+    // Core rules v0.49: die-granting feats at d12 (Mastery). Canon allows one
+    // per PC; the sheet shows a soft warning while there is more than one.
+    this.masteredFeats = masteredFeatNames(this.parent?.items ?? []);
+
     // Trained Save copies with no Save chosen train nothing; the sheet flags them.
     this.unassignedTrainedSaves = feats.trainedSave.filter(f => !SAVE_KEYS.includes(f.system.mechanic.save)).length;
 

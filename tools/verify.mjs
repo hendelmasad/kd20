@@ -61,7 +61,7 @@ console.log("=== Schemas build and expose the expected fields ===");
 const EXPECTED = {
   character: ["stats", "hp", "defence", "actionDice", "xp", "conditions", "biography"],
   gateway: ["description", "hpBonus", "saveProfile", "unarmoredStat", "benefit", "costXp"],
-  feat: ["description", "featType", "trigger", "effect", "grantsSpecializationDie",
+  feat: ["description", "featType", "trigger", "effect", "grantsSpecializationDie", "specDieSize",
     "prerequisite", "costXp", "mechanic", "deity", "vow", "dormant",
     "isActive", "cost", "rollMode", "rollStat", "amountDie", "defense", "payload", "escalation"],
   weapon: ["description", "damageDie", "precisionDie", "attackStat", "damageStat",
@@ -140,9 +140,15 @@ for ( const [packId, entries] of Object.entries(PACK_CONTENT) ) {
 }
 
 console.log("\n=== Seeded gateway Save profiles match KD20_Rules.md ===");
-{
+// Canon docs now live in the claude.ai Project, not the repo (docs/SYNC.md,
+// 2026-12-17). Run this cross-check only when a copy of the rules is present.
+const rulesUrl = new URL("../docs/KD20_Rules.md", import.meta.url);
+if ( !(await import("node:fs")).existsSync(rulesUrl) ) {
+  console.log("  SKIP    docs/KD20_Rules.md is not in the repo (canon lives in the Project) — cross-check skipped");
+}
+else {
   const fs = await import("node:fs");
-  const rules = fs.readFileSync(new URL("../docs/KD20_Rules.md", import.meta.url), "utf8");
+  const rules = fs.readFileSync(rulesUrl, "utf8");
   // The "five built gateways' Save profiles" table (core rules v0.45). The
   // header row holds the step; each gateway row names the Save that gets it,
   // and every Save not named is 0:
@@ -1541,8 +1547,8 @@ console.log("\n=== v0.9.0 C: Specialization Die size + GM modifier ===");
     /<select[^>]*name="specDieSize"/.test(dialogHtml) && !dialogHtml.includes("useSpecDie")
     && ["", "d6", "d8", "d10", "d12"].every(v => dialogHtml.includes(`<option value="${v}"`))
     && /<option value="" selected>None<\/option>/.test(dialogHtml));
-  check("dialog: Convergence note and modifier field present",
-    dialogHtml.includes("d8/d10/d12 = Convergence (v0.44 playtest)")
+  check("dialog: Depth Training / Mastery note and modifier field present",
+    dialogHtml.includes("d8/d10 = Depth Training, d12 = Mastery")
     && /<input[^>]*type="number" name="modifier" value="0"/.test(dialogHtml)
     && dialogHtml.includes("Modifier (situational ±, e.g. ±1/3/5 or in between)"));
   check("dialog: untrained, no 'trained' note", !dialogHtml.includes("This Save is trained"));
@@ -1668,6 +1674,32 @@ console.log("\n=== v0.11.0 phase 1: active-feat slots + sheet button ===");
   const renderSheet = system => featSheet({ document: { name: "Bolt", img: "x.svg" }, editable: true,
     enriched: {}, systemFields: {}, choices: {}, system });
   const passiveHtml = renderSheet(plain);
+  {
+    // v0.12.0 phase 3: the Depth Training / Mastery dropdown.
+    const cfg = await import("../module/config.mjs");
+    const labels = cur => cfg.specDieOptions(cur).map(o => o.label);
+    check("specDieOptions(d6): terse labels — d6 · current, d8 · next step, d10 · skips 1, d12 · skips 2",
+      JSON.stringify(labels("d6")) === JSON.stringify(["d6 · current", "d8 · next step", "d10 · skips 1", "d12 · skips 2"]),
+      JSON.stringify(labels("d6")));
+    check("specDieOptions(d10): d12 is the next step, lower rungs bare and still selectable, d10 selected",
+      JSON.stringify(labels("d10")) === JSON.stringify(["d6", "d8", "d10 · current", "d12 · next step"])
+      && cfg.specDieOptions("d10").filter(o => o.selected).map(o => o.value).join() === "d10");
+    check("specDieOptions(d12): nothing above, all four offered",
+      JSON.stringify(labels("d12")) === JSON.stringify(["d6", "d8", "d10", "d12 · current"]));
+    const withDie = featSheet({ document: { name: "Bolt", img: "x.svg" }, editable: true, enriched: {}, systemFields: {},
+      choices: {}, system: feat({ ...BOLT, specDieSize: "d8" }), specDieOptions: cfg.specDieOptions("d8") });
+    check("feat sheet: a die-granting feat shows the Specialization Die dropdown, four options, d8 selected",
+      withDie.includes('name="system.specDieSize"') && (withDie.match(/<option value="d\d+"/g) ?? []).length >= 4
+      && /<option value="d8" selected>d8 · current</.test(withDie) && withDie.includes("Depth Training")
+      && withDie.includes("20 XP a rung") && withDie.includes("30 XP"));
+    const noDie = featSheet({ document: { name: "Blast", img: "x.svg" }, editable: true, enriched: {}, systemFields: {},
+      choices: {}, system: feat({ ...BOLT, grantsSpecializationDie: false }), specDieOptions: cfg.specDieOptions("d6") });
+    check("feat sheet: a feat with no die has no dropdown", !noDie.includes('name="system.specDieSize"')
+      && noDie.includes("grants no Specialization Die"));
+    const itemSheetSrc = fs.readFileSync(new URL("../module/sheets/item-sheet.mjs", import.meta.url), "utf8");
+    check("item sheet passes specDieOptions(system.specDieSize) for feats",
+      /context\.specDieOptions = specDieOptions\(this\.document\.system\.specDieSize\)/.test(itemSheetSrc));
+  }
   check("feat sheet: passive feat shows only the Active tick",
     passiveHtml.includes('name="system.isActive"') && !passiveHtml.includes("1 · Trigger"));
   const boltHtml = renderSheet(feat(BOLT));
@@ -1701,6 +1733,13 @@ console.log("\n=== v0.11.0 phase 1: active-feat slots + sheet button ===");
   const rows = Handlebars.compile(listSrc)({ editable: true, saveLabels: {}, feats, featButtons: featButtons(feats) })
     .split("<li").slice(1);
   check("character sheet: passive feat has no button", !rows[0].includes('data-action="activateFeat"'));
+  {
+    const d10 = [{ id: "e", name: "Bolt", img: "x", system: feat({ ...BOLT, specDieSize: "d10" }) },
+      { id: "f", name: "Blast", img: "x", system: feat({ ...BOLT, grantsSpecializationDie: false, specDieSize: "d12" }) }];
+    const r = Handlebars.compile(listSrc)({ editable: true, saveLabels: {}, feats: d10, featButtons: {} }).split("<li").slice(1);
+    check("character sheet: feat row shows the stored die size (d10), and none for a no-die feat",
+      /&middot; d10/.test(r[0]) && !/&middot; d6/.test(r[0]) && !/&middot; d1?\d\b/.test(r[1]), r.join(" | "));
+  }
   check("character sheet: Bolt has an Attack button",
     /data-action="activateFeat"[^>]*>\s*Attack</.test(rows[1]), rows[1]);
   check("character sheet: Adrenaline Rush has an Activate button",
@@ -1732,9 +1771,9 @@ console.log("\n=== v0.11.0 phase 1: active-feat slots + sheet button ===");
     lastHtml().includes("Opposed contests are not automated yet")
     && lastHtml().includes("you roll d20 + Dexterity, each opponent rolls d20 + Dexterity")
     && lastHtml().includes("ties go to the defender"));
-  check("system.json is v0.11.0, with the matching download URL",
-    JSON.parse(fs.readFileSync(new URL("../system.json", import.meta.url), "utf8")).version === "0.11.0"
-    && fs.readFileSync(new URL("../system.json", import.meta.url), "utf8").includes("/download/v0.11.0/kd20.zip"));
+  check("system.json is v0.12.0, with the matching download URL",
+    JSON.parse(fs.readFileSync(new URL("../system.json", import.meta.url), "utf8")).version === "0.12.0"
+    && fs.readFileSync(new URL("../system.json", import.meta.url), "utf8").includes("/download/v0.12.0/kd20.zip"));
   check("activation card renders with no NaN/undefined/null", badText(lastHtml()).length === 0, badText(lastHtml()).join(","));
   harness.reset();
   await active.activateFeat({ actor, feat: { name: "Weapon Master", uuid: "Item.WM", system: plain } });
@@ -1779,6 +1818,24 @@ console.log("\n=== v0.11.0 phase 2: checked vs. AC (the attack path) ===");
     && dialogHtml.includes("This feat grants a Specialization Die, so a d6 is picked"));
   check("Bolt: rolls 1d20, 1d6 spec, then 1d8 damage — nothing else",
     harness.formulas.join(",") === "1d20,1d6,1d8", harness.formulas.join(","));
+  {
+    // v0.12.0: a feat trained to d10. The stub dialog submits whatever die it
+    // opened with, as if the player just clicked Roll.
+    const saved = foundry.applications.api.DialogV2;
+    foundry.applications.api.DialogV2 = { input: async ({ content }) => {
+      dialogHtml = content;
+      const picked = content.match(/<option value="(d\d+)" selected>/)?.[1] ?? "";
+      return { target: "13", specDieSize: picked, modifier: 0 };
+    } };
+    harness.reset();
+    harness.faces = [10, 9, 6];
+    await active.activateFeat({ actor: caster(), feat: feat("Bolt", { ...BOLT, specDieSize: "d10" }) });
+    check("Bolt trained to d10: dialog opens with d10 picked and the roll uses 1d10",
+      /<option value="d10" selected>d10<\/option>/.test(dialogHtml)
+      && harness.formulas.join(",") === "1d20,1d10,1d8" && lastState().specDieSize === "d10"
+      && lastHtml().includes("Specialization d10"), harness.formulas.join(","));
+    foundry.applications.api.DialogV2 = saved;
+  }
   check("Bolt: an attack state on Intelligence, labelled 'Bolt Attack', carrying the feat uuid",
     s.kind === "attack" && s.label === "Bolt Attack" && s.statKey === "int" && s.statBonus === 3
     && s.featUuid === "Item.Bolt" && !("weaponUuid" in s));
@@ -1941,7 +1998,7 @@ console.log("\n=== v0.11.0 phase 3: checked vs. a Save (the caster-vs-Save conte
       stats: { str: { bonus: 0 }, dex: { bonus: 1 }, con: { bonus: 0 }, int: { bonus: 0 }, wis: { bonus: 0 }, cha: { bonus: 0 } },
       actionDice: { value: 3, refresh: 3 },
       saves: Object.fromEntries(Object.entries(saves).map(([k, [statBonus, profile, trained]]) =>
-        [k, { stat: "x", statBonus, profile, trained }])),
+        [k, { stat: "x", statBonus, profile, trained, specDieSize: trained ? "d6" : "" }])),
       gatewayName: "Warrior"
     },
     async update(diff) { this.system.actionDice.value = diff["system.actionDice.value"]; }
@@ -2322,7 +2379,7 @@ console.log("\n=== v0.11.0 phase 5: seeded active feats ===");
 {
   const active = await import("../module/dice/active-feat.mjs");
   const { CONTENT_VERSION } = await import("../module/seed-content.mjs");
-  check("CONTENT_VERSION bumped to 11 (so worlds reseed the slots)", CONTENT_VERSION === "11", CONTENT_VERSION);
+  check("CONTENT_VERSION is at least 11 (so worlds reseed the slots)", Number(CONTENT_VERSION) >= 11, CONTENT_VERSION);
 
   // Every key written in the seed — at any depth — must survive cleaning, so a
   // misspelt slot field cannot be silently dropped.
@@ -2463,6 +2520,182 @@ console.log("\n=== v0.11.0 phase 5: seeded active feats ===");
   await active.activateFeat({ actor: paladin, feat: seeded["Wrath of the Unbroken Blade"] });
   check("seeded Wrath: spends 1 Action Die and adds the bonus weapon die: 4 + 5 + str 2 = 11",
     paladin.system.actionDice.value === 2 && /Damage total<\/th>\s*<td>11</.test(lastHtml()));
+}
+
+/* -------------------------------------------- */
+
+console.log("\n=== v0.12.0: Depth Training / Mastery — data, call sites, seed ===");
+{
+  const fs = await import("node:fs");
+  const field = schemas.feat.fields.specDieSize;
+  const choices = Array.isArray(field.choices) ? field.choices : Object.keys(field.choices ?? {});
+  check("feat.specDieSize: StringField, choices d6/d8/d10/d12, default d6",
+    choices.join() === "d6,d8,d10,d12" && defaults.feat.specDieSize === "d6", JSON.stringify(choices));
+  check("feat.specDieSize rejects a size off the ladder (d20)", (() => {
+    try { new models.feat({ specDieSize: "d20" }, { parent: null, strict: true }); return false; } catch { return true; }
+  })());
+
+  const afSrc = fs.readFileSync(new URL("../module/dice/active-feat.mjs", import.meta.url), "utf8");
+  const sites = afSrc.match(/specDieSize: feat\.system\.grantsSpecializationDie \? feat\.system\.specDieSize : ""/g) ?? [];
+  check("active-feat.mjs: all three call sites read feat.system.specDieSize, none a literal d6",
+    sites.length === 3 && !/grantsSpecializationDie \? "d6"/.test(afSrc), `${sites.length} sites`);
+
+  // A feat with no die rolls none, whatever specDieSize says.
+  const active = await import("../module/dice/active-feat.mjs");
+  let opened = null;
+  const savedDialog = foundry.applications.api.DialogV2;
+  foundry.applications.api.DialogV2 = { input: async ({ content }) => {
+    opened = content; return { target: "13", specDieSize: content.match(/<option value="(d\d+)" selected>/)?.[1] ?? "", modifier: 0 };
+  } };
+  game.user = { isGM: true, targets: [] };
+  harness.reset();
+  harness.faces = [10, 6];
+  const a = stubActor();
+  a.items = Object.assign([], { get: () => undefined });
+  await active.activateFeat({ actor: a, feat: { name: "Zap", uuid: "Item.Zap", system: new models.feat({ isActive: true,
+    grantsSpecializationDie: false, specDieSize: "d12", rollStat: "int", defense: { type: "ac" },
+    payload: { damage: { enabled: true, die: "d6" } } }, { parent: null }) } });
+  check("a feat with grantsSpecializationDie false rolls no Specialization Die even at specDieSize d12",
+    /<option value="" selected>None<\/option>/.test(opened ?? "") && !harness.formulas.includes("1d12")
+    && harness.formulas[0] === "1d20" && harness.formulas[1] !== "1d12", harness.formulas.join(","));
+  foundry.applications.api.DialogV2 = savedDialog;
+
+  // Trained Save carries its feat's rung into the Save.
+  const ts = size => ({ type: "feat", name: "Trained Save", system: { specDieSize: size, mechanic: { kind: "trainedSave", save: "evade" } } });
+  check("Trained Save at d10 -> saves.evade.specDieSize d10; untrained Saves ''; two copies -> the bigger die",
+    makeCharacter([ts("d10")]).saves.evade.specDieSize === "d10" && makeCharacter([ts("d10")]).saves.endure.specDieSize === ""
+    && makeCharacter([ts("d8"), ts("d12")]).saves.evade.specDieSize === "d12");
+
+  const seeded = PACK_CONTENT["kd20.feats"].filter(f => f.system.grantsSpecializationDie);
+  check(`seeded die-granting feats (${seeded.length}) all state specDieSize d6 explicitly`,
+    seeded.length > 0 && seeded.every(f => f.system.specDieSize === "d6"),
+    seeded.filter(f => f.system.specDieSize !== "d6").map(f => f.name).join(","));
+  check("no seeded feat ships above d6", PACK_CONTENT["kd20.feats"].every(f => (f.system.specDieSize ?? "d6") === "d6"));
+  const { CONTENT_VERSION } = await import("../module/seed-content.mjs");
+  check("CONTENT_VERSION is 12 (Depth Training content)", CONTENT_VERSION === "12", CONTENT_VERSION);
+}
+
+console.log("\n=== v0.12.0 phase 4: Depth Training / Mastery soft guards ===");
+{
+  const dt = await import("../module/depth-training.mjs");
+  const notes = (from, to, otherMastered = 0) =>
+    dt.dieStepNotes({ actorName: "Grush", featName: "Cleave", from, to, otherMastered });
+
+  // The normal PC path posts nothing.
+  check("one-rung steps (d6→d8, d8→d10, d10→d12 with the slot free) post no note",
+    [["d6", "d8"], ["d8", "d10"], ["d10", "d12"]].every(([a, b]) => notes(a, b).length === 0));
+  check("stepping down, or no change, posts no note",
+    notes("d12", "d6").length === 0 && notes("d10", "d8").length === 0 && notes("d8", "d8").length === 0);
+  // Skips.
+  check("a skip (d6→d10, d6→d12, d8→d12) posts one skip note naming actor, feat and change",
+    [["d6", "d10"], ["d6", "d12"], ["d8", "d12"]].every(([a, b]) => {
+      const n = notes(a, b);
+      return n.length === 1 && n[0].startsWith(`Grush: Cleave set ${a} → ${b} in one step`) && n[0].includes("one rung at a time");
+    }));
+  // Second d12.
+  check("d10→d12 while another feat is at d12 posts the second-d12 note only",
+    notes("d10", "d12", 1).length === 1 && notes("d10", "d12", 1)[0].includes("second feat at d12 (Mastery)"));
+  check("d6→d12 with another d12 posts both notes", notes("d6", "d12", 1).length === 2);
+
+  // masteredFeatNames: die-granting feats at d12 only, optionally excluding one.
+  const it = (id, name, sys, type = "feat") => ({ id, name, type, system: { grantsSpecializationDie: true, ...sys } });
+  const items = [it("a", "Cleave", { specDieSize: "d12" }), it("b", "Bolt", { specDieSize: "d12" }),
+    it("c", "Ward", { specDieSize: "d12", grantsSpecializationDie: false }), it("d", "Taunt", { specDieSize: "d10" }),
+    it("e", "Sword", { specDieSize: "d12" }, "weapon")];
+  check("masteredFeatNames: counts die-granting feats at d12, ignores no-die feats and non-feats",
+    dt.masteredFeatNames(items).join() === "Cleave,Bolt" && dt.masteredFeatNames(items, "a").join() === "Bolt");
+
+  // The hooks, with just enough Foundry stubbed.
+  const savedActor = globalThis.Actor, savedChat = globalThis.ChatMessage;
+  const savedUser = game.user, savedUsers = game.users;
+  globalThis.Actor = class {};
+  const posted = [];
+  globalThis.ChatMessage = { create: async data => { posted.push(data); return data; } };
+  game.users = [{ id: "gm1", isGM: true }, { id: "gm2", isGM: true }, { id: "p1", isGM: false }];
+
+  const actor = Object.assign(new Actor(), { name: "Grush" });
+  const feat = (id, name, sys) => ({ id, name, type: "feat", parent: actor,
+    system: { grantsSpecializationDie: true, specDieSize: "d6", ...sys } });
+  const cleave = feat("a", "Cleave", {});
+  const bolt = feat("b", "Bolt", { specDieSize: "d12" });
+  actor.items = [cleave, bolt];
+
+  const run = async (item, changes, { gm = true } = {}) => {
+    const options = {};
+    const result = dt.onPreUpdateItem(item, changes, options);
+    game.user = { isActiveGM: gm };
+    await dt.onUpdateItem(item, changes, options);
+    return { options, result };
+  };
+
+  posted.length = 0;
+  let r = await run(cleave, { system: { specDieSize: "d8" } });
+  check("hook: a normal one-rung step attaches no note and posts nothing", !r.options.kd20DieStepNotes && posted.length === 0);
+
+  posted.length = 0;
+  actor.items = [cleave];
+  r = await run(cleave, { system: { specDieSize: "d12" } });
+  check("hook: d6→d12 (an NPC build) is never blocked — preUpdate returns nothing", r.result === undefined);
+  check("hook: d6→d12 posts one GM-only whisper (both GMs, no player) naming the change",
+    posted.length === 1 && JSON.stringify(posted[0].whisper) === '["gm1","gm2"]'
+    && posted[0].content.includes("Grush: Cleave set d6 → d12 in one step") && posted[0].content.includes("nothing was blocked"));
+
+  posted.length = 0;
+  actor.items = [cleave, bolt];
+  r = await run(feat("a", "Cleave", { specDieSize: "d10" }), { system: { specDieSize: "d12" } });
+  check("hook: d10→d12 while Bolt is already d12 posts the second-d12 note",
+    posted.length === 1 && posted[0].content.includes("second feat at d12"));
+
+  posted.length = 0;
+  r = await run(cleave, { system: { specDieSize: "d12" } }, { gm: false });
+  check("hook: only the active GM's client posts (a player's client posts nothing)",
+    posted.length === 0 && Array.isArray(r.options.kd20DieStepNotes));
+
+  posted.length = 0;
+  r = await run({ ...cleave, parent: null }, { system: { specDieSize: "d12" } });
+  check("hook: a feat not on an actor (world / compendium item) posts nothing", posted.length === 0);
+  r = await run(feat("x", "Blast", { grantsSpecializationDie: false }), { system: { specDieSize: "d12" } });
+  check("hook: a feat with no Specialization Die posts nothing", posted.length === 0);
+  r = await run(cleave, { name: "Cleave II" });
+  check("hook: an edit that does not touch specDieSize posts nothing", posted.length === 0);
+  posted.length = 0;
+  const shady = Object.assign(new Actor(), { name: "<b>X</b>", items: [] });
+  await run({ ...cleave, parent: shady }, { system: { specDieSize: "d12" } });
+  check("hook: the chat note escapes actor names",
+    posted.length === 1 && posted[0].content.includes("&lt;b&gt;X&lt;/b&gt;") && !posted[0].content.includes("<b>X"));
+
+  globalThis.Actor = savedActor; globalThis.ChatMessage = savedChat;
+  game.user = savedUser; game.users = savedUsers;
+
+  // Registration and the standing sheet warning.
+  const fs = await import("node:fs");
+  const mainSrc = fs.readFileSync(new URL("../module/kd20.mjs", import.meta.url), "utf8");
+  check("kd20.mjs registers the preUpdateItem and updateItem die-step hooks",
+    mainSrc.includes('Hooks.on("preUpdateItem", depthTraining.onPreUpdateItem)')
+    && mainSrc.includes('Hooks.on("updateItem", depthTraining.onUpdateItem)'));
+  const dtSrc = fs.readFileSync(new URL("../module/depth-training.mjs", import.meta.url), "utf8");
+  check("die-step hook whispers to GMs only, from the active GM, and never returns false",
+    /whisper: game\.users\.filter\(u => u\.isGM\)/.test(dtSrc) && dtSrc.includes("game.user.isActiveGM")
+    && !/return false/.test(dtSrc));
+
+  const two = makeCharacter([{ type: "feat", id: "a", name: "Cleave", system: { grantsSpecializationDie: true, specDieSize: "d12", mechanic: {} } },
+    { type: "feat", id: "b", name: "Bolt", system: { grantsSpecializationDie: true, specDieSize: "d12", mechanic: {} } }]);
+  const one = makeCharacter([{ type: "feat", id: "a", name: "Cleave", system: { grantsSpecializationDie: true, specDieSize: "d12", mechanic: {} } }]);
+  check("character model lists mastered feats (two at d12 -> both; one -> one)",
+    two.masteredFeats.join() === "Cleave,Bolt" && one.masteredFeats.join() === "Cleave");
+  const sheetSrc = fs.readFileSync(new URL("../module/sheets/actor-sheet.mjs", import.meta.url), "utf8");
+  check("actor sheet: a soft masteryWarning when more than one feat is at d12 (not in featWarnings)",
+    /masteryWarning = system\.masteredFeats\.length > 1[\s\S]{0,40}More than one feat is at d12 \(Mastery\)/.test(sheetSrc));
+  const charSrc = fs.readFileSync(new URL("../templates/actor/character.hbs", import.meta.url), "utf8");
+  const featsSection = charSrc.match(/\{\{#each feats as \|item\|\}\}[\s\S]*?<\/section>/)?.[0] ?? "";
+  const savesBlock = charSrc.slice(0, charSrc.indexOf("{{#each feats as |item|}}"));
+  check("character sheet: the mastery warning renders in the Feats section, not under Saves",
+    featsSection.includes("{{masteryWarning}}") && !savesBlock.includes("masteryWarning"));
+  {
+    const out = Handlebars.compile(featsSection.replace(/^[\s\S]*?<\/ul>/, ""))({ masteryWarning: "More than one feat is at d12" });
+    const none = Handlebars.compile(featsSection.replace(/^[\s\S]*?<\/ul>/, ""))({ masteryWarning: null });
+    check("mastery warning shows only when set", out.includes('class="kd20-warning">More than one feat') && !none.includes("kd20-warning"));
+  }
 }
 
 /* -------------------------------------------- */
