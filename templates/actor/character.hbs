@@ -222,7 +222,7 @@
         <span class="kd20-item-detail">
           {{#if item.system.deity}}Devotion ({{item.system.deity}}) &middot; {{/if}}
           {{#if item.system.dormant}}dormant &middot; {{/if}}
-          {{item.system.featType}}{{#if item.system.grantsSpecializationDie}} &middot; d6{{/if}}
+          {{item.system.featType}}{{#if item.system.grantsSpecializationDie}} &middot; {{item.system.specDieSize}}{{/if}}
           {{#if item.system.mechanic.save}}{{#if (eq item.system.mechanic.kind "trainedSave")}}
             &middot; {{lookup ../saveLabels item.system.mechanic.save}}{{/if}}{{/if}}
         </span>
@@ -241,6 +241,9 @@
       <li class="kd20-empty">No Feats. Drag some here, or press +.</li>
       {{/each}}
     </ul>
+    {{#if masteryWarning}}
+    <p class="kd20-warning">{{masteryWarning}}</p>
+    {{/if}}
   </section>
 
   <section class="kd20-block">

@@ -32,8 +32,10 @@
  * 11: core rules v0.47 — active feats. The five slots on Bolt, Blast, Ward,
  * Taunt, Guardian's Reach, Rattled and Adrenaline Rush; new Devotion feats
  * Smite and Wrath of the Unbroken Blade (Kael).
+ * 12: core rules v0.49 — Depth Training & Mastery. Every die-granting feat
+ * states specDieSize "d6" explicitly; training above d6 is bought in play.
  */
-export const CONTENT_VERSION = "11";
+export const CONTENT_VERSION = "12";
 
 /** KD20_Feats.md, Adept "Spells and Trappings" — shared by the Bolt and Blast descriptions. */
 const TRAPPINGS_HTML = "<p><strong>The trapping suggests the rider.</strong> On a Decisive or "
@@ -178,6 +180,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Warrior",
         trigger: "Attacking with a chosen weapon type (blades, axes, blunt, polearms, bows "
           + "or unarmed — pick one per purchase).",
@@ -211,6 +214,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Warrior; requires a Trained Save (Stand Firm) — or grants one",
         trigger: "You are subjected to a physical effect you resist with your Stand Firm Save.",
         effect: "<p>Add a <strong>Specialization Die</strong> to the Stand Firm Save (this feat itself counts as "
@@ -228,6 +232,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Warrior",
         trigger: "The start of combat, and Perception rolls made during combat.",
         effect: "<p>You cannot be <strong>surprised</strong>, and you add a "
@@ -319,6 +324,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Scout; requires Stealth-based movement in your kit",
         trigger: "Moving while hidden or trying to stay unheard.",
         effect: "<p><em>(Permission + Modifier)</em> Your movement makes <strong>no sound</strong> "
@@ -336,6 +342,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Scout · DEX 14; requires Ghost Step",
         trigger: "Attacking a target that is unaware of you (from concealment/surprise).",
         effect: "<p>Add a <strong>Specialization Die</strong> to that first attack, "
@@ -353,6 +360,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Scout · WIS 13",
         trigger: "Following a trail or tracking a quarry.",
         effect: "<p>Add a <strong>Specialization Die</strong> to tracking rolls; you can follow "
@@ -386,6 +394,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Scout · WIS 14; requires Tracker or a Perception feat",
         trigger: "Perception rolls limited by distance or darkness; and passive awareness.",
         effect: "<p><em>(Permission + Modifier)</em> Distance and darkness no longer hinder your "
@@ -440,6 +449,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Adept · INT 13",
         trigger: "You cast it at a single target in range (a ranged spell attack).",
         effect: "<p>Attack <strong>1d20 + int + a Specialization Die</strong>; on a hit, "
@@ -629,6 +639,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Guardian; requires Shield Wall or a Warrior weapon feat",
         trigger: "You take a hit while interposing for an ally (your gateway benefit).",
         effect: "<p>Your <strong>next melee attack against that attacker</strong> gains a "
@@ -677,6 +688,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Face · CHA 13",
         trigger: "A Persuasion roll where you're working someone around to your view.",
         effect: "<p>Add a <strong>Specialization Die</strong> to the Persuasion roll; on a success "
@@ -787,6 +799,7 @@ export const PACK_CONTENT = {
         featType: "cluster",
         costXp: 25,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Devotion (Kael); requires a weapon you are trained with",
         deity: "Kael",
         vow: "marked by Kael, exclusive worship",
@@ -824,6 +837,7 @@ export const PACK_CONTENT = {
         // Its trigger is Smite's (an attack on your named vengeance), so the
         // attack opens with Smite's d6 picked; the player can set None.
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Devotion (Kael); requires Smite",
         deity: "Kael",
         vow: "marked by Kael",
@@ -867,6 +881,7 @@ export const PACK_CONTENT = {
         featType: "master",
         costXp: 40,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         prerequisite: "Any one cluster feat you already own",
         trigger: "A narrower signature circumstance you carve out of the chosen feat's trigger.",
         effect: "<p>That narrowed trigger gains a <strong>second Specialization Die</strong> — "
@@ -886,6 +901,7 @@ export const PACK_CONTENT = {
         featType: "resist",
         costXp: 20,
         grantsSpecializationDie: true,
+        specDieSize: "d6",
         mechanic: { kind: "trainedSave", save: "" },
         prerequisite: "Universal; taken once per named Save — repeatable only across different "
           + "Saves, never twice on the same one",

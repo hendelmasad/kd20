@@ -19,7 +19,7 @@
 
 import { FEAT_TYPES, FEAT_MECHANICS, SAVE_LABELS, STAT_KEYS, STAT_LABELS, DIE_CHOICES,
   FEAT_ROLL_MODES, FEAT_DEFENSES, FEAT_AMOUNT_DICE, FEAT_SCOPES, FEAT_PAYLOAD_COMBINE,
-  FEAT_DAMAGE_SOURCES, STATE_LEVERS, ESCALATION_AXES } from "../config.mjs";
+  FEAT_DAMAGE_SOURCES, STATE_LEVERS, ESCALATION_AXES, SPEC_DIE_SIZES } from "../config.mjs";
 
 const fields = foundry.data.fields;
 
@@ -48,8 +48,15 @@ export default class KD20FeatData extends foundry.abstract.TypeDataModel {
 
       effect: new fields.HTMLField({ required: true, blank: true, initial: "" }),
 
-      // If true, this is a feat a player may invoke to add a d6 to a roll.
+      // If true, this feat has a Specialization Die (its size is specDieSize).
       grantsSpecializationDie: new fields.BooleanField({ required: true, initial: true }),
+
+      // Core rules v0.49, Depth Training & Mastery: the die's current rung on
+      // the one ladder d6 -> d8 -> d10 -> d12. Owning the feat is d6; the rest is
+      // bought in play. Ignored when grantsSpecializationDie is false.
+      specDieSize: new fields.StringField({
+        required: true, blank: false, initial: "d6", choices: SPEC_DIE_SIZES
+      }),
 
       // Display only in v1.
       prerequisite: new fields.StringField({ required: true, blank: true, initial: "" }),
@@ -187,6 +194,7 @@ export default class KD20FeatData extends foundry.abstract.TypeDataModel {
     return this.rollMode === "unchecked" ? "self" : this.defense.type;
   }
 
-  // TODO (post-v1, spec section 7): the Master feat's die-stacking. We store
-  // featType "master" but do not yet grant a second Specialization Die.
+  // Core rules v0.49: mastery is no longer a second die — it is the d12 rung
+  // of specDieSize (see Depth Training & Mastery). featType "master" is kept
+  // as a category label only.
 }

@@ -170,6 +170,35 @@ export const FEAT_MECHANICS = {
 };
 
 /* -------------------------------------------- */
+/*  Depth Training & Mastery (core rules v0.49) */
+/* -------------------------------------------- */
+
+/*
+ * The one Specialization Die ladder: d6 (owning the feat) -> d8 -> d10 by Depth
+ * Training (20 XP a rung) -> d12 by Mastery (30 XP). A die-granting feat stores
+ * its current rung in `system.specDieSize`.
+ */
+export const SPEC_DIE_SIZES = ["d6", "d8", "d10", "d12"];
+
+/**
+ * The feat sheet's Specialization Die dropdown. Every size stays selectable (an
+ * NPC may be statted straight to d12); terse labels nudge a PC up one rung at a
+ * time — "d8 · next step", "d10 · skips 1". Costs live in the hint under it.
+ * @param {string} current   The feat's stored specDieSize.
+ * @returns {{value: string, label: string, selected: boolean}[]}
+ */
+export function specDieOptions(current) {
+  const at = Math.max(SPEC_DIE_SIZES.indexOf(current), 0);
+  return SPEC_DIE_SIZES.map((value, i) => {
+    let label = value;
+    if ( i === at ) label = `${value} · current`;
+    else if ( i === at + 1 ) label = `${value} · next step`;
+    else if ( i > at + 1 ) label = `${value} · skips ${i - at - 1}`;
+    return { value, label, selected: i === at };
+  });
+}
+
+/* -------------------------------------------- */
 /*  Active feats (core rules v0.47)             */
 /* -------------------------------------------- */
 

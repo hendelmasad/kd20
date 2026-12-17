@@ -446,7 +446,7 @@ async function activateAttack({ actor, feat }) {
   if ( !canPay(actor, feat) ) return;
 
   const options = await promptAttackOptions(`${feat.name} Attack`, game.user.targets, {
-    specDieSize: feat.system.grantsSpecializationDie ? "d6" : "",
+    specDieSize: feat.system.grantsSpecializationDie ? feat.system.specDieSize : "",
     weapons
   });
   if ( !options ) return;
@@ -494,7 +494,7 @@ async function activateSaveContest({ actor, feat }) {
   const tokens = Array.from(game.user.targets ?? []);
   const options = await promptContestOptions(`${feat.name}`, tokens, {
     saveLabel: SAVE_LABELS[saveKey],
-    specDieSize: feat.system.grantsSpecializationDie ? "d6" : ""
+    specDieSize: feat.system.grantsSpecializationDie ? feat.system.specDieSize : ""
   });
   if ( !options ) return;
 
@@ -525,7 +525,7 @@ async function activateDc({ actor, feat }) {
   const dc = feat.system.defense.dc;
   const options = await promptRollOptions(`${feat.name}`, "DC", {
     targetValue: dc,
-    specDieSize: feat.system.grantsSpecializationDie ? "d6" : "",
+    specDieSize: feat.system.grantsSpecializationDie ? feat.system.specDieSize : "",
     specNote: "feat"
   });
   if ( !options ) return;

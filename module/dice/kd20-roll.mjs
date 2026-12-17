@@ -7,7 +7,7 @@
  *                             + [a situational GM modifier, if any]
  *                             + [any Action Dice (Nd6) spent]
  *
- * The Specialization Die is a d6; d8/d10/d12 are Convergence (v0.44 playtest).
+ * The Specialization Die is a d6; d8/d10 by Depth Training, d12 by Mastery (v0.49).
  * Whatever its size it is ONE die, stored as its numeric result.
  *
  * The outcome tier comes from the MARGIN against a target, never from the d20
@@ -24,7 +24,7 @@
  * original d20 is never re-rolled.
  */
 
-import { STAT_LABELS, SAVE_LABELS, damageFormula } from "../config.mjs";
+import { STAT_LABELS, SAVE_LABELS, SPEC_DIE_SIZES, damageFormula } from "../config.mjs";
 
 /** The flag namespace used on our chat messages. */
 export const FLAG_SCOPE = "kd20";
@@ -234,8 +234,8 @@ async function rollDie(formula) {
   return { roll, total: roll.total };
 }
 
-/** Specialization Die sizes: d6, or d8/d10/d12 for Convergence (v0.44 playtest). */
-export const SPEC_DIE_SIZES = ["d6", "d8", "d10", "d12"];
+/** Specialization Die sizes — the Depth Training / Mastery ladder (defined in config.mjs). */
+export { SPEC_DIE_SIZES };
 
 /**
  * Roll the Specialization Die, if one was picked. One die only, whatever its size.
@@ -574,8 +574,9 @@ export async function rollCastSaves(message) {
       ui.notifications.warn(`KD20 | ${t.name} can no longer be found; roll its ${c.saveLabel} Save by hand against ${total}.`);
       continue;
     }
-    const trained = target.system.saves?.[c.saveKey]?.trained;
-    await rollSave({ actor: target, saveKey: c.saveKey, target: total, specDieSize: trained ? "d6" : "", contest });
+    // A trained Save rolls its Trained Save feat's die at its trained rung.
+    const specDieSize = target.system.saves?.[c.saveKey]?.specDieSize ?? "";
+    await rollSave({ actor: target, saveKey: c.saveKey, target: total, specDieSize, contest });
   }
 }
 
@@ -1228,8 +1229,8 @@ async function promptDialog(title, targetHtml, { specDieSize = "", specNote = "s
         </select>
       </div>${trainedNote}
       <p class="notes">
-        Pick a die size only if a feat fires. d8/d10/d12 = Convergence (v0.44 playtest).
-        One die only.
+        Pick a die size only if a feat fires. d8/d10 = Depth Training, d12 = Mastery
+        (the feat's trained rung). One die only.
       </p>
       <div class="form-group">
         <label for="kd20-modifier">Modifier (situational ±, e.g. ±1/3/5 or in between)</label>

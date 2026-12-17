@@ -20,6 +20,7 @@ import { INITIATIVE_FORMULA } from "./combat/initiative.mjs";
 
 import { seedCompendiums, CONTENT_VERSION } from "./seed-content.mjs";
 import * as dice from "./dice/kd20-roll.mjs";
+import * as depthTraining from "./depth-training.mjs";
 
 Hooks.once("init", () => {
   console.log("KD20 | Initialising the KD20 system");
@@ -96,6 +97,13 @@ Hooks.once("init", () => {
 // Wire up the buttons on our roll cards. In v14 this hook passes a plain
 // HTMLElement; the older `renderChatMessage` hook (jQuery) is deprecated.
 Hooks.on("renderChatMessageHTML", dice.onRenderChatCard);
+
+/* -------------------------------------------- */
+
+// Core rules v0.49: a GM-only chat note when a feat's Specialization Die skips
+// a rung or becomes a second d12. Soft — never blocks the change.
+Hooks.on("preUpdateItem", depthTraining.onPreUpdateItem);
+Hooks.on("updateItem", depthTraining.onUpdateItem);
 
 /* -------------------------------------------- */
 

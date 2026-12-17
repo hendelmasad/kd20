@@ -12,7 +12,7 @@ const { ItemSheetV2 } = foundry.applications.sheets;
 import { FEAT_TYPES, FEAT_MECHANICS, ARMOUR_CATEGORIES, DIE_CHOICES, STAT_KEYS, STAT_LABELS, SAVE_KEYS, SAVE_LABELS, SAVE_STATS,
   FEAT_ROLL_MODES, FEAT_CHECKED_DEFENSES, FEAT_AMOUNT_DICE, FEAT_SCOPES, FEAT_PAYLOAD_COMBINE,
   FEAT_DAMAGE_SOURCES, STATE_LEVERS, ESCALATION_AXES,
-  isValidDamageDice, normalizeDamageDice } from "../config.mjs";
+  isValidDamageDice, normalizeDamageDice, specDieOptions } from "../config.mjs";
 
 export default class KD20ItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
 
@@ -65,6 +65,11 @@ export default class KD20ItemSheet extends HandlebarsApplicationMixin(ItemSheetV
       diceWithNone: { "": "(none)", ...DIE_CHOICES },
       opposedStats: { "": "(choose a stat)", ...Object.fromEntries(STAT_KEYS.map(k => [k, STAT_LABELS[k]])) }
     };
+
+    // Feats (core rules v0.49): the Depth Training / Mastery dropdown.
+    if ( this.document.type === "feat" ) {
+      context.specDieOptions = specDieOptions(this.document.system.specDieSize);
+    }
 
     // Gateways: the six Save-profile steps, shaped into a list for one loop.
     if ( this.document.type === "gateway" ) {
