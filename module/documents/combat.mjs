@@ -108,7 +108,7 @@ export class KD20Combat extends foundry.documents.Combat {
       await roll.evaluate();
       updates.push({ _id: combatant.id, initiative: roll.total });
       rolls.set(combatant.id, roll);
-      const { bonus, missing } = initiativeFormula(combatant.actor);
+      const { bonus, missing, specDie, specDieSource } = initiativeFormula(combatant.actor);
       entries.push({
         id: combatant.id,
         name: combatant.name,
@@ -116,6 +116,10 @@ export class KD20Combat extends foundry.documents.Combat {
         hidden: combatant.hidden,
         d20: roll.dice[0]?.total ?? roll.total,
         bonus,
+        // v0.13.0: the initiative feat's Specialization Die, the roll's second die term.
+        specDie,
+        specDieSource,
+        specDieResult: specDie ? (roll.dice[1]?.total ?? null) : null,
         total: roll.total,
         missing
       });

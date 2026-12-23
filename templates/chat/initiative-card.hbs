@@ -1,6 +1,8 @@
 {{!--
   KD20 per-round initiative summary. Initiative is re-rolled every round
   (1d20 + better of dex or wis); this card replaces core's one-message-per-combatant.
+  v0.13.0: a combatant with an initiative feat (Battle Awareness) also shows its
+  Specialization Die, labelled the way the roll cards label it.
 --}}
 <div class="kd20-card kd20-initiative-card">
 
@@ -13,10 +15,12 @@
     <tbody>
       {{#each rows as |row|}}
       <tr>
-        <th>{{row.rank}}. {{row.name}}{{#if row.missing}} <span class="kd20-card-note">(no KD20 data)</span>{{/if}}</th>
+        <th>{{row.rank}}. {{row.name}}{{#if row.missing}} <span class="kd20-card-note">(no KD20 data)</span>{{/if}}
+          {{#if row.specDie}}<br><span class="kd20-card-note">+ Specialization {{row.specDie}}{{#if row.specDieSource}} ({{row.specDieSource}}){{/if}}</span>{{/if}}</th>
         <td>
           <span class="kd20-die">{{row.d20}}</span>
           {{numberFormat row.bonus decimals=0 sign=true}}
+          {{#if row.specDie}}+ <span class="kd20-die" title="Specialization {{row.specDie}}">{{row.specDieResult}}</span>{{/if}}
           = <strong>{{row.total}}</strong>
         </td>
       </tr>

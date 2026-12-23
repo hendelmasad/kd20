@@ -34,8 +34,10 @@
  * Smite and Wrath of the Unbroken Blade (Kael).
  * 12: core rules v0.49 — Depth Training & Mastery. Every die-granting feat
  * states specDieSize "d6" explicitly; training above d6 is bought in play.
+ * 13: v0.13.0 — Battle Awareness is flagged appliesToInitiative, so its
+ * Specialization Die joins the initiative roll automatically.
  */
-export const CONTENT_VERSION = "12";
+export const CONTENT_VERSION = "13";
 
 /** KD20_Feats.md, Adept "Spells and Trappings" — shared by the Bolt and Blast descriptions. */
 const TRAPPINGS_HTML = "<p><strong>The trapping suggests the rider.</strong> On a Decisive or "
@@ -233,6 +235,7 @@ export const PACK_CONTENT = {
         costXp: 20,
         grantsSpecializationDie: true,
         specDieSize: "d6",
+        appliesToInitiative: true,
         prerequisite: "Warrior",
         trigger: "The start of combat, and Perception rolls made during combat.",
         effect: "<p>You cannot be <strong>surprised</strong>, and you add a "

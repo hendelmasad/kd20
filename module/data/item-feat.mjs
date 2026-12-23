@@ -58,6 +58,11 @@ export default class KD20FeatData extends foundry.abstract.TypeDataModel {
         required: true, blank: false, initial: "d6", choices: SPEC_DIE_SIZES
       }),
 
+      // v0.13.0: when true (and grantsSpecializationDie is true), this feat's
+      // Specialization Die is added to the actor's initiative roll automatically
+      // (Battle Awareness / Threat Scan). Detected by this flag, never by name.
+      appliesToInitiative: new fields.BooleanField({ required: true, initial: false }),
+
       // Display only in v1.
       prerequisite: new fields.StringField({ required: true, blank: true, initial: "" }),
 

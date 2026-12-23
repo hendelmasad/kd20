@@ -10,6 +10,8 @@
  * live in ../documents/combat.mjs.
  */
 
+import KD20CharacterData from "../data/actor-character.mjs";
+
 /**
  * The formula advertised to core and to other modules (system.json "initiative"
  * and CONFIG.Combat.initiative). Roll data is `actor.system`, so the path is
@@ -28,23 +30,57 @@ export function getInitiativeBonus(actor) {
 }
 
 /**
+ * The feats on an actor whose Specialization Die joins initiative (v0.13.0):
+ * die-granting feats flagged appliesToInitiative (Battle Awareness / Threat
+ * Scan). Found by the flag, never by name.
+ * @param {Actor|null|undefined} actor
+ * @returns {Item[]}
+ */
+export function initiativeFeats(actor) {
+  const items = actor?.items ? Array.from(actor.items) : [];
+  return items.filter(i => (i.type === "feat")
+    && (i.system?.grantsSpecializationDie === true)
+    && (i.system?.appliesToInitiative === true));
+}
+
+/**
+ * The one Specialization Die an actor adds to initiative: the largest among
+ * its initiative feats, at whatever rung each is trained to ("train the feat,
+ * not the roll"). One die only, per the one-die rule.
+ * @param {Actor|null|undefined} actor
+ * @returns {{specDie: string, specDieSource: string}}  specDie "" when none.
+ */
+export function initiativeSpecDie(actor) {
+  const feats = initiativeFeats(actor);
+  const specDie = KD20CharacterData.largestSpecDie(feats);
+  if ( !specDie ) return { specDie: "", specDieSource: "" };
+  const source = feats.find(f => (f.system?.specDieSize ?? "d6") === specDie) ?? feats[0];
+  return { specDie, specDieSource: source?.name ?? "" };
+}
+
+/**
  * Build the initiative formula for one actor.
  *
  * The bonus is written into the formula as a literal number rather than an
  * `@` reference, so a missing data path can never leave an unresolved term in
  * the roll. An actor without KD20 data rolls a bare 1d20 and is flagged so the
- * caller can warn.
+ * caller can warn. A KD20 actor with an initiative feat also rolls that feat's
+ * Specialization Die: 1d20 + bonus + 1dN.
  *
  * @param {Actor|null|undefined} actor
- * @returns {{formula: string, bonus: number, missing: boolean}}
+ * @returns {{formula: string, bonus: number, missing: boolean, specDie: string, specDieSource: string}}
  */
 export function initiativeFormula(actor) {
   const found = getInitiativeBonus(actor);
   const bonus = found ?? 0;
+  const missing = found === null;
   let formula = "1d20";
   if ( bonus > 0 ) formula = `1d20 + ${bonus}`;
   else if ( bonus < 0 ) formula = `1d20 - ${Math.abs(bonus)}`;
-  return { formula, bonus, missing: found === null };
+  // Non-KD20 actors keep the plain 1d20 fallback.
+  const { specDie, specDieSource } = missing ? { specDie: "", specDieSource: "" } : initiativeSpecDie(actor);
+  if ( specDie ) formula += ` + 1${specDie}`;
+  return { formula, bonus, missing, specDie, specDieSource };
 }
 
 /**
@@ -73,7 +109,7 @@ export function compareCombatants(a, b) {
 /**
  * Shape the per-round summary card's rows, highest first.
  * @param {Array<{id: string, name: string, actor?: Actor, d20: number, bonus: number, total: number,
- *   missing: boolean}>} entries
+ *   missing: boolean, specDie?: string, specDieSource?: string, specDieResult?: number|null}>} entries
  * @returns {object[]}
  */
 export function buildInitiativeRows(entries) {
@@ -85,6 +121,10 @@ export function buildInitiativeRows(entries) {
       name: e.name,
       d20: e.d20,
       bonus: e.bonus,
+      // v0.13.0: "" / null when no initiative feat applied.
+      specDie: e.specDie || "",
+      specDieSource: e.specDieSource || "",
+      specDieResult: e.specDieResult ?? null,
       total: e.total,
       missing: e.missing
     }));

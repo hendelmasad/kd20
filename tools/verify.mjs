@@ -61,7 +61,7 @@ console.log("=== Schemas build and expose the expected fields ===");
 const EXPECTED = {
   character: ["stats", "hp", "defence", "actionDice", "xp", "conditions", "biography"],
   gateway: ["description", "hpBonus", "saveProfile", "unarmoredStat", "benefit", "costXp"],
-  feat: ["description", "featType", "trigger", "effect", "grantsSpecializationDie", "specDieSize",
+  feat: ["description", "featType", "trigger", "effect", "grantsSpecializationDie", "specDieSize", "appliesToInitiative",
     "prerequisite", "costXp", "mechanic", "deity", "vow", "dormant",
     "isActive", "cost", "rollMode", "rollStat", "amountDie", "defense", "payload", "escalation"],
   weapon: ["description", "damageDie", "precisionDie", "attackStat", "damageStat",
@@ -1126,6 +1126,19 @@ console.log("\n=== Initiative: turn order and ties ===");
     badText(html).length === 0 && ["Rook", "Bran", "Statue", "Round 3"].every(s => html.includes(s)),
     badText(html).join(", "));
   check("summary card marks the actor with no KD20 data", html.includes("no KD20 data"));
+
+  // v0.13.0: an initiative feat's Specialization Die shows on the card.
+  const specRows = buildInitiativeRows([
+    { id: "x", name: "Bran", actor: actor(1), d20: 7, bonus: 1, total: 13, missing: false,
+      specDie: "d8", specDieSource: "Battle Awareness", specDieResult: 5 },
+    { id: "y", name: "Rook", actor: actor(2), d20: 9, bonus: 2, total: 11, missing: false }
+  ]);
+  const specHtml = compile("../templates/chat/initiative-card.hbs")({ round: 2, rows: specRows, gmOnly: false });
+  check("summary card shows the initiative Spec Die and its feat",
+    specHtml.includes("Specialization d8 (Battle Awareness)") && />5<\/span>/.test(specHtml), specHtml);
+  check("summary card: a combatant with no initiative feat shows no Spec Die",
+    (specHtml.match(/Specialization/g) ?? []).length === 2 && badText(specHtml).length === 0,
+    badText(specHtml).join(", "));
 }
 
 /* -------------------------------------------- */
@@ -1696,6 +1709,18 @@ console.log("\n=== v0.11.0 phase 1: active-feat slots + sheet button ===");
       choices: {}, system: feat({ ...BOLT, grantsSpecializationDie: false }), specDieOptions: cfg.specDieOptions("d6") });
     check("feat sheet: a feat with no die has no dropdown", !noDie.includes('name="system.specDieSize"')
       && noDie.includes("grants no Specialization Die"));
+    // v0.13.0: the "Applies to initiative" box, gated like the dropdown.
+    check("feat sheet: a die-granting feat shows the Applies to initiative box (unticked) and its hint",
+      withDie.includes('name="system.appliesToInitiative"') && withDie.includes("Applies to initiative")
+      && withDie.includes("added to initiative automatically")
+      && !/name="system\.appliesToInitiative"\s+checked/.test(withDie));
+    check("feat sheet: a feat with no die has no Applies to initiative box",
+      !noDie.includes('name="system.appliesToInitiative"'));
+    const initTicked = featSheet({ document: { name: "Battle Awareness", img: "x.svg" }, editable: true, enriched: {},
+      systemFields: {}, choices: {}, system: feat({ ...BOLT, appliesToInitiative: true }),
+      specDieOptions: cfg.specDieOptions("d6") });
+    check("feat sheet: Applies to initiative renders ticked when set",
+      /name="system\.appliesToInitiative"\s+checked/.test(initTicked));
     const itemSheetSrc = fs.readFileSync(new URL("../module/sheets/item-sheet.mjs", import.meta.url), "utf8");
     check("item sheet passes specDieOptions(system.specDieSize) for feats",
       /context\.specDieOptions = specDieOptions\(this\.document\.system\.specDieSize\)/.test(itemSheetSrc));
@@ -1771,9 +1796,9 @@ console.log("\n=== v0.11.0 phase 1: active-feat slots + sheet button ===");
     lastHtml().includes("Opposed contests are not automated yet")
     && lastHtml().includes("you roll d20 + Dexterity, each opponent rolls d20 + Dexterity")
     && lastHtml().includes("ties go to the defender"));
-  check("system.json is v0.12.0, with the matching download URL",
-    JSON.parse(fs.readFileSync(new URL("../system.json", import.meta.url), "utf8")).version === "0.12.0"
-    && fs.readFileSync(new URL("../system.json", import.meta.url), "utf8").includes("/download/v0.12.0/kd20.zip"));
+  check("system.json is v0.13.0, with the matching download URL",
+    JSON.parse(fs.readFileSync(new URL("../system.json", import.meta.url), "utf8")).version === "0.13.0"
+    && fs.readFileSync(new URL("../system.json", import.meta.url), "utf8").includes("/download/v0.13.0/kd20.zip"));
   check("activation card renders with no NaN/undefined/null", badText(lastHtml()).length === 0, badText(lastHtml()).join(","));
   harness.reset();
   await active.activateFeat({ actor, feat: { name: "Weapon Master", uuid: "Item.WM", system: plain } });
@@ -2572,7 +2597,7 @@ console.log("\n=== v0.12.0: Depth Training / Mastery — data, call sites, seed 
     seeded.filter(f => f.system.specDieSize !== "d6").map(f => f.name).join(","));
   check("no seeded feat ships above d6", PACK_CONTENT["kd20.feats"].every(f => (f.system.specDieSize ?? "d6") === "d6"));
   const { CONTENT_VERSION } = await import("../module/seed-content.mjs");
-  check("CONTENT_VERSION is 12 (Depth Training content)", CONTENT_VERSION === "12", CONTENT_VERSION);
+  check("CONTENT_VERSION is at least 12 (Depth Training content)", Number(CONTENT_VERSION) >= 12, CONTENT_VERSION);
 }
 
 console.log("\n=== v0.12.0 phase 4: Depth Training / Mastery soft guards ===");
@@ -2696,6 +2721,67 @@ console.log("\n=== v0.12.0 phase 4: Depth Training / Mastery soft guards ===");
     const none = Handlebars.compile(featsSection.replace(/^[\s\S]*?<\/ul>/, ""))({ masteryWarning: null });
     check("mastery warning shows only when set", out.includes('class="kd20-warning">More than one feat') && !none.includes("kd20-warning"));
   }
+}
+
+/* -------------------------------------------- */
+/*  v0.13.0: Specialization Die on initiative   */
+/* -------------------------------------------- */
+
+console.log("\n=== v0.13.0: Specialization Die on initiative ===");
+{
+  const field = models.feat.schema.fields.appliesToInitiative;
+  check("feat.appliesToInitiative is a BooleanField, default false",
+    (field instanceof foundry.data.fields.BooleanField) && (field.initial === false)
+    && (new models.feat({}, { parent: null }).appliesToInitiative === false));
+
+  const seeded = name => PACK_CONTENT["kd20.feats"].find(f => f.name === name);
+  check("seeded Battle Awareness is appliesToInitiative and grants a die",
+    seeded("Battle Awareness")?.system.appliesToInitiative === true
+    && seeded("Battle Awareness")?.system.grantsSpecializationDie === true);
+  const threat = seeded("Threat Scan");
+  check("seeded Threat Scan (if seeded) is appliesToInitiative",
+    !threat || threat.system.appliesToInitiative === true, threat ? "seeded" : "not seeded");
+  check("seeded Weapon Master is not appliesToInitiative",
+    seeded("Weapon Master") && new models.feat(seeded("Weapon Master").system, { parent: null }).appliesToInitiative === false);
+  const flagged = PACK_CONTENT["kd20.feats"].filter(f => f.system.appliesToInitiative).map(f => f.name).sort();
+  check("only Battle Awareness / Threat Scan are seeded appliesToInitiative",
+    flagged.every(n => ["Battle Awareness", "Threat Scan"].includes(n)), flagged.join(","));
+
+  // The real initiative path, on a prepared character (dex 13 / wis 12 -> +1).
+  const feat = (name, data) => ({ type: "feat", name, system: new models.feat(data, { parent: null }) });
+  const withFeats = items => {
+    const actor = { items };
+    actor.system = makeCharacter(items, actor);
+    return actor;
+  };
+  const ba = size => feat("Battle Awareness",
+    { ...seeded("Battle Awareness").system, specDieSize: size });
+  const bonus = withFeats([]).system.initiative.bonus;
+  const base = `1d20 + ${bonus}`;
+  const d8 = initiativeFormula(withFeats([ba("d8")]));
+  check(`Battle Awareness d8 -> "${base} + 1d8"`,
+    d8.formula === `${base} + 1d8` && d8.specDie === "d8" && d8.specDieSource === "Battle Awareness", JSON.stringify(d8));
+  const d10 = initiativeFormula(withFeats([ba("d10")]));
+  check(`train the feat, not the roll: Battle Awareness d10 -> "${base} + 1d10"`,
+    d10.formula === `${base} + 1d10`, d10.formula);
+  const plain = initiativeFormula(withFeats([feat("Weapon Master", seeded("Weapon Master").system)]));
+  check(`no initiative feat -> plain "${base}" (no regression)`,
+    plain.formula === base && plain.specDie === "", plain.formula);
+  const noGrant = initiativeFormula(withFeats([feat("Odd", { grantsSpecializationDie: false, appliesToInitiative: true })]));
+  check("appliesToInitiative without grantsSpecializationDie adds no die", noGrant.formula === base, noGrant.formula);
+  const two = initiativeFormula(withFeats([ba("d6"), feat("Homebrew", { appliesToInitiative: true, specDieSize: "d12" })]));
+  check("two initiative feats -> one die, the largest", two.formula === `${base} + 1d12`, two.formula);
+  const nonKD20 = initiativeFormula({ items: [ba("d8")] });
+  check("non-KD20 actor keeps the bare 1d20 fallback", nonKD20.formula === "1d20" && nonKD20.missing, nonKD20.formula);
+
+  const combatSrc = fs.readFileSync(new URL("../module/documents/combat.mjs", import.meta.url), "utf8");
+  check("combat: the round card reads the Spec Die from the roll's second die term",
+    /specDieResult: specDie \? \(roll\.dice\[1\]\?\.total/.test(combatSrc));
+  check("no Carousel-specific code in the system",
+    !/carousel|combat-tracker-dock|combatDock/i.test(combatSrc + fs.readFileSync(new URL("../module/kd20.mjs", import.meta.url), "utf8")));
+
+  const { CONTENT_VERSION } = await import("../module/seed-content.mjs");
+  check("CONTENT_VERSION is at least 13 (initiative feats reseed)", Number(CONTENT_VERSION) >= 13, CONTENT_VERSION);
 }
 
 /* -------------------------------------------- */
