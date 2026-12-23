@@ -36,9 +36,18 @@
           {{/each}}
         </select>
       </div>
+      <div class="kd20-field kd20-check">
+        <label for="spec-die-init">Applies to initiative</label>
+        <input id="spec-die-init" type="checkbox" name="system.appliesToInitiative"
+               {{checked system.appliesToInitiative}} {{#unless editable}}disabled{{/unless}}>
+      </div>
       {{/if}}
     </div>
     {{#if system.grantsSpecializationDie}}
+    <p class="kd20-hint">
+      If ticked, this feat's Specialization Die is added to initiative automatically
+      (e.g. Battle Awareness / Threat Scan).
+    </p>
     <p class="kd20-hint">
       One ladder: d6 → d8 → d10 by <strong>Depth Training</strong> (20 XP a rung) → d12 by
       <strong>Mastery</strong> (30 XP; one mastered feat per PC). A PC buys one rung at a time;

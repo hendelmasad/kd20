@@ -44,6 +44,7 @@
   "KD20.Feat.FIELDS.trigger.label": "Trigger",
   "KD20.Feat.FIELDS.effect.label": "Effect",
   "KD20.Feat.FIELDS.grantsSpecializationDie.label": "Grants Specialization Die",
+  "KD20.Feat.FIELDS.appliesToInitiative.label": "Applies to initiative",
   "KD20.Feat.FIELDS.prerequisite.label": "Prerequisite",
   "KD20.Feat.FIELDS.costXp.label": "XP Cost",
   "KD20.Feat.FIELDS.mechanic.kind.label": "Computed Mechanic",
